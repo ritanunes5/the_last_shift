@@ -1,33 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'env.dart';
+import 'providers/auth_provider.dart';
+import 'router/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
     url: Env.supabaseUrl,
-    anonKey: Env.supabaseAnonKey,
+    publishableKey: Env.supabaseAnonKey,
   );
 
-  runApp(const TheLastShiftApp());
+  final auth = AuthProvider();
+  if (auth.isLoggedIn) {
+    await auth.loadProfile(); // sessão guardada de uma execução anterior
+  }
+
+  runApp(
+    ChangeNotifierProvider.value(
+      value: auth,
+      child: TheLastShiftApp(auth: auth),
+    ),
+  );
 }
 
 class TheLastShiftApp extends StatelessWidget {
-  const TheLastShiftApp({super.key});
+  final AuthProvider auth;
+  const TheLastShiftApp({super.key, required this.auth});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'The Last Shift',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      home: const Scaffold(
-        body: Center(
-          child: Text('The Last Shift'),
-        ),
-      ),
+      theme: ThemeData.dark(useMaterial3: true),
+      routerConfig: createRouter(auth),
     );
   }
 }
