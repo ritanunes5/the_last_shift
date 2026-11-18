@@ -16,7 +16,7 @@ Future<void> main() async {
 
   final auth = AuthProvider();
   if (auth.isLoggedIn) {
-    await auth.loadProfile(); // sessão guardada de uma execução anterior
+    await auth.loadProfile();
   }
 
   runApp(
