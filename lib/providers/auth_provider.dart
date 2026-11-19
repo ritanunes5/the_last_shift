@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/profile.dart';
 import '../services/auth_service.dart';
@@ -6,12 +9,33 @@ import '../services/auth_service.dart';
 class AuthProvider extends ChangeNotifier {
   final AuthService _service = AuthService();
 
+  StreamSubscription<AuthState>? _authSubscription;
+
   Profile? profile;
   bool loading = false;
   String? error;
 
+  bool isRecoveringPassword = false;
+
+  AuthProvider() {
+    _authSubscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+          if (data.event == AuthChangeEvent.passwordRecovery) {
+            isRecoveringPassword = true;
+            loadProfile();
+            notifyListeners();
+          }
+        });
+  }
+
   bool get isLoggedIn => _service.currentSession != null;
   bool get isAdmin => profile?.isAdmin ?? false;
+
+  Future<void> completePasswordRecovery() async {
+    await loadProfile();
+    isRecoveringPassword = false;
+    notifyListeners();
+  }
 
   Future<void> loadProfile() async {
     try {
@@ -26,6 +50,7 @@ class AuthProvider extends ChangeNotifier {
     return _run(() async {
       await _service.signIn(email: email, password: password);
       await loadProfile();
+
       if (profile?.isBlocked ?? false) {
         await _service.signOut();
         profile = null;
@@ -34,7 +59,11 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> signUp(String email, String password, String username) async {
+  Future<bool> signUp(
+      String email,
+      String password,
+      String username,
+      ) async {
     return _run(() async {
       await _service.signUp(
         email: email,
@@ -52,6 +81,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> signOut() async {
     await _service.signOut();
     profile = null;
+    isRecoveringPassword = false;
     notifyListeners();
   }
 
@@ -59,6 +89,7 @@ class AuthProvider extends ChangeNotifier {
     loading = true;
     error = null;
     notifyListeners();
+
     try {
       await action();
       loading = false;
@@ -70,5 +101,11 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }
