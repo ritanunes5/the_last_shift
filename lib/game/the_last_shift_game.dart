@@ -5,13 +5,15 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 
+import 'animated_guard.dart';
+
 class TheLastShiftGame extends FlameGame {
   TheLastShiftGame({required this.characterAsset});
 
   final String characterAsset;
 
   SpriteComponent? background;
-  SpriteComponent? player;
+  AnimatedGuard? player;
 
   double movementX = 0;
   double movementY = 0;
@@ -203,11 +205,23 @@ class TheLastShiftGame extends FlameGame {
       ],
     ]);
 
-    final characterSprite = await loadSprite(
-      characterAsset.replaceFirst('assets/images/', ''),
+    final characterPath = characterAsset.replaceFirst(
+      'assets/images/',
+      '',
     );
 
-    player = _GuardSprite(sprite: characterSprite);
+    final characterSprite = await loadSprite(
+      characterPath,
+    );
+
+    final walkSheet = await images.load(
+      characterPath.replaceFirst('.png', '_walk.png'),
+    );
+
+    player = _GuardSprite(
+      sprite: characterSprite,
+      walkSheet: walkSheet,
+    );
 
     _syncPlayer();
 
@@ -305,7 +319,9 @@ class TheLastShiftGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
 
-    if (player == null || size.x <= 0 || size.y <= 0) {
+    final character = player;
+
+    if (character == null || size.x <= 0 || size.y <= 0) {
       return;
     }
 
@@ -314,6 +330,7 @@ class TheLastShiftGame extends FlameGame {
     );
 
     if (length < 0.001) {
+      character.setMotion(0, 0);
       return;
     }
 
@@ -331,6 +348,8 @@ class TheLastShiftGame extends FlameGame {
 
     final distance =
         playerSpeed * size.y / 420 * stepTime / steps;
+
+    final previousFeet = _feet.clone();
 
     for (var i = 0; i < steps; i++) {
       final nextX = Vector2(
@@ -351,6 +370,17 @@ class TheLastShiftGame extends FlameGame {
         _feet.y = nextY.y;
       }
     }
+
+    final actualMovementX =
+        (_feet.x - previousFeet.x) * size.x;
+
+    final actualMovementY =
+        (_feet.y - previousFeet.y) * size.y / 0.68;
+
+    character.setMotion(
+      actualMovementX,
+      actualMovementY,
+    );
 
     _syncPlayer();
   }
@@ -416,12 +446,11 @@ class _RoomForeground extends SpriteComponent {
   }
 }
 
-class _GuardSprite extends SpriteComponent {
-  _GuardSprite({required Sprite sprite})
-      : super(
-    sprite: sprite,
-    anchor: Anchor.bottomCenter,
-  ) {
+class _GuardSprite extends AnimatedGuard {
+  _GuardSprite({
+    required super.sprite,
+    super.walkSheet,
+  }) {
     paint.filterQuality = FilterQuality.none;
 
     paint.colorFilter = const ColorFilter.mode(
