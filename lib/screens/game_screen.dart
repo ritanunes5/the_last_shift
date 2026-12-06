@@ -1,6 +1,8 @@
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 import '../game/the_last_shift_game.dart';
 
@@ -19,6 +21,9 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   late final TheLastShiftGame game;
 
+  static const MethodChannel _immersiveChannel =
+  MethodChannel('the_last_shift/immersive');
+
   @override
   void initState() {
     super.initState();
@@ -26,6 +31,35 @@ class _GameScreenState extends State<GameScreen> {
     game = TheLastShiftGame(
       characterAsset: widget.characterAsset,
     );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _setImmersiveMode(true);
+      }
+    });
+  }
+
+  Future<void> _setImmersiveMode(bool enabled) async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    try {
+      await _immersiveChannel.invokeMethod<void>(
+        enabled ? 'enableImmersive' : 'disableImmersive',
+      );
+    } on PlatformException catch (e) {
+      debugPrint('Erro no modo imersivo: ${e.message}');
+    } on MissingPluginException catch (e) {
+      debugPrint('Canal imersivo indisponível: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _setImmersiveMode(false);
+    super.dispose();
   }
 
   @override
