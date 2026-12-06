@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../services/admin_service.dart';
@@ -21,74 +22,139 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   Future<void> _refresh() async {
     final f = _service.fetchPlayers();
-    setState(() => _future = f);
+
+    setState(() {
+      _future = f;
+    });
+
     await f;
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+      Future<void> Function() action,
+      String successMessage,
+      ) async {
     try {
       await action();
       await _refresh();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(successMessage)),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Erro: $e')));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro: $e')),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Jogadores')),
+      appBar: AppBar(title: const Text('Gestão de utilizadores')),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
+
           if (snap.hasError) {
             return Center(
               child: FilledButton(
-                  onPressed: _refresh, child: const Text('Tentar de novo')),
+                onPressed: _refresh,
+                child: const Text('Tentar de novo'),
+              ),
             );
           }
-          final players = snap.data ?? [];
-          if (players.isEmpty) {
-            return const Center(child: Text('Sem jogadores registados.'));
+
+          final users = snap.data ?? [];
+
+          if (users.isEmpty) {
+            return const Center(
+              child: Text('Sem utilizadores registados.'),
+            );
           }
+
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: players.length,
+              itemCount: users.length,
               itemBuilder: (context, i) {
-                final p = players[i];
-                final id = p['id'] as String;
-                final blocked = p['is_blocked'] == true;
+                final user = users[i];
+
+                final id = user['id'] as String;
+                final role = user['role'] as String? ?? 'player';
+                final blocked = user['is_blocked'] == true;
+                final isAdmin = role == 'admin';
+
                 return ListTile(
-                  leading: Icon(blocked ? Icons.block : Icons.person,
-                      color: blocked ? Colors.redAccent : null),
-                  title: Text('${p['username']}'),
-                  subtitle: Text(blocked ? 'Bloqueado' : 'Ativo'),
+                  leading: Icon(
+                    isAdmin
+                        ? Icons.admin_panel_settings
+                        : blocked
+                        ? Icons.block
+                        : Icons.person,
+                    color: isAdmin
+                        ? Colors.amber
+                        : blocked
+                        ? Colors.redAccent
+                        : null,
+                  ),
+                  title: Text('${user['username']}'),
+                  subtitle: Text(
+                    isAdmin
+                        ? 'Administrador'
+                        : blocked
+                        ? 'Jogador bloqueado'
+                        : 'Jogador ativo',
+                  ),
                   trailing: PopupMenuButton<String>(
-                    onSelected: (v) {
-                      if (v == 'block') {
-                        _run(() => blocked
-                            ? _service.unblockPlayer(id)
-                            : _service.blockPlayer(id));
-                      } else if (v == 'admin') {
-                        _run(() => _service.promoteToAdmin(id));
+                    onSelected: (value) {
+                      if (value == 'block') {
+                        _run(
+                              () => blocked
+                              ? _service.unblockPlayer(id)
+                              : _service.blockPlayer(id),
+                          blocked
+                              ? 'Jogador desbloqueado.'
+                              : 'Jogador bloqueado.',
+                        );
+                      } else if (value == 'admin') {
+                        _run(
+                              () => _service.promoteToAdmin(id),
+                          'Utilizador promovido a administrador.',
+                        );
+                      } else if (value == 'remove_admin') {
+                        _run(
+                              () => _service.removeAdmin(id),
+                          'Cargo de administrador removido.',
+                        );
                       }
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'block',
-                        child: Text(blocked ? 'Desbloquear' : 'Bloquear'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'admin',
-                        child: Text('Passar a administrador'),
-                      ),
+                    itemBuilder: (context) => [
+                      if (isAdmin)
+                        const PopupMenuItem(
+                          value: 'remove_admin',
+                          child: Text('Retirar cargo de administrador'),
+                        )
+                      else ...[
+                        PopupMenuItem(
+                          value: 'block',
+                          child: Text(
+                            blocked ? 'Desbloquear jogador' : 'Bloquear jogador',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'admin',
+                          child: Text('Passar a administrador'),
+                        ),
+                      ],
                     ],
                   ),
                 );

@@ -1,3 +1,4 @@
+
 import 'package:go_router/go_router.dart';
 
 import '../providers/auth_provider.dart';
@@ -10,6 +11,8 @@ import '../screens/main_menu_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/character_selection_screen.dart';
+import '../screens/game_screen.dart';
 
 GoRouter createRouter(AuthProvider auth) {
   const publicRoutes = [
@@ -42,7 +45,6 @@ GoRouter createRouter(AuthProvider auth) {
 
       if (loggedIn && goingToPublic) return '/menu';
 
-      // Proteção por perfil: só administradores entram em /admin
       final isAdminRoute = location.startsWith('/admin');
       if (loggedIn && isAdminRoute && !auth.isAdmin) return '/menu';
 
@@ -68,6 +70,16 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(
         path: '/menu',
         builder: (_, _) => const MainMenuScreen(),
+      ),
+      GoRoute(
+        path: '/select-character',
+        builder: (_, _) => const CharacterSelectionScreen(),
+      ),
+      GoRoute(
+        path: '/game',
+        builder: (_, state) => GameScreen(
+          characterAsset: state.extra as String,
+        ),
       ),
       GoRoute(
         path: '/profile',

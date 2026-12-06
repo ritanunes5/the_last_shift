@@ -7,7 +7,6 @@ class AdminService {
     final data = await _client
         .from('profiles')
         .select()
-        .eq('role', 'player')
         .order('created_at', ascending: false);
 
     return List<Map<String, dynamic>>.from(data);
@@ -39,8 +38,22 @@ class AdminService {
   }
 
   Future<void> promoteToAdmin(String playerId) async {
-    await _client
-        .from('profiles')
-        .update({'role': 'admin'}).eq('id', playerId);
+    await _client.rpc(
+      'admin_set_player_role',
+      params: {
+        'p_player_id': playerId,
+        'p_role': 'admin',
+      },
+    );
+  }
+
+  Future<void> removeAdmin(String playerId) async {
+    await _client.rpc(
+      'admin_set_player_role',
+      params: {
+        'p_player_id': playerId,
+        'p_role': 'player',
+      },
+    );
   }
 }

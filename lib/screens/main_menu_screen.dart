@@ -12,6 +12,7 @@ class MainMenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final profile = auth.profile;
+
     return Scaffold(
       body: PizzeriaBackground(
         child: SafeArea(
@@ -21,23 +22,37 @@ class MainMenuScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('The Last Shift',
-                      style: TextStyle(
-                          fontSize: 32, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'The Last Shift',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text('Olá, ${profile?.username ?? '...'}'),
                   const SizedBox(height: 24),
                   _MenuButton(
-                      label: 'Perfil', onTap: () => context.push('/profile')),
+                    label: 'JOGAR',
+                    onTap: () => context.push('/select-character'),
+                  ),
                   _MenuButton(
-                      label: 'Ranking', onTap: () => context.push('/ranking')),
+                    label: 'Perfil',
+                    onTap: () => context.push('/profile'),
+                  ),
+                  _MenuButton(
+                    label: 'Ranking',
+                    onTap: () => context.push('/ranking'),
+                  ),
                   if (auth.isAdmin)
                     _MenuButton(
-                        label: 'Administração',
-                        onTap: () => context.push('/admin')),
+                      label: 'Administração',
+                      onTap: () => context.push('/admin'),
+                    ),
                   _MenuButton(
-                      label: 'Terminar sessão',
-                      onTap: () => context.read<AuthProvider>().signOut()),
+                    label: 'Terminar sessão',
+                    onTap: () => context.read<AuthProvider>().signOut(),
+                  ),
                 ],
               ),
             ),
@@ -51,7 +66,11 @@ class MainMenuScreen extends StatelessWidget {
 class _MenuButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  const _MenuButton({required this.label, required this.onTap});
+
+  const _MenuButton({
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +78,10 @@ class _MenuButton extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
         width: double.infinity,
-        child: FilledButton(onPressed: onTap, child: Text(label)),
+        child: FilledButton(
+          onPressed: onTap,
+          child: Text(label),
+        ),
       ),
     );
   }
