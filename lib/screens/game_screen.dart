@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
 
@@ -19,7 +20,9 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  late final TheLastShiftGame game;
+  late TheLastShiftGame game;
+
+  bool _isPaused = false;
 
   static const MethodChannel _immersiveChannel =
   MethodChannel('the_last_shift/immersive');
@@ -56,16 +59,255 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
+  void _pauseGame() {
+    if (_isPaused) return;
+
+    game.stopMoving();
+    game.pauseEngine();
+
+    setState(() {
+      _isPaused = true;
+    });
+  }
+
+  void _resumeGame() {
+    game.stopMoving();
+    game.resumeEngine();
+
+    setState(() {
+      _isPaused = false;
+    });
+  }
+
+  Future<bool> _showConfirmation({
+    required String title,
+    required String message,
+    required String confirmText,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF211C28),
+          title: Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFFE0B34C),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Text(
+            message,
+            style: const TextStyle(
+              color: Colors.white70,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: Text(
+                confirmText,
+                style: const TextStyle(
+                  color: Color(0xFFE57373),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    return confirmed ?? false;
+  }
+
+  Future<void> _restartGame() async {
+    final confirmed = await _showConfirmation(
+      title: 'Reiniciar turno?',
+      message: 'O progresso do turno atual será perdido.',
+      confirmText: 'Reiniciar',
+    );
+
+    if (!mounted || !confirmed) return;
+
+    game.stopMoving();
+    game.pauseEngine();
+
+    setState(() {
+      game = TheLastShiftGame(
+        characterAsset: widget.characterAsset,
+      );
+
+      _isPaused = false;
+    });
+  }
+
+  Future<void> _exitGame() async {
+    final confirmed = await _showConfirmation(
+      title: 'Sair do turno?',
+      message: 'O progresso do turno atual será perdido.',
+      confirmText: 'Sair',
+    );
+
+    if (!mounted || !confirmed) return;
+
+    game.stopMoving();
+    game.pauseEngine();
+
+    context.go('/menu');
+  }
+
   @override
   void dispose() {
+    game.stopMoving();
+    game.pauseEngine();
+
     _setImmersiveMode(false);
+
     super.dispose();
+  }
+
+  Widget _pauseMenuButton({
+    required String text,
+    required IconData icon,
+    required VoidCallback onPressed,
+    required Color color,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          size: 20,
+        ),
+        label: Text(
+          text,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.8,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: color,
+          backgroundColor: const Color(0xFF29242F),
+          side: BorderSide(
+            color: color.withValues(alpha: 0.65),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPauseMenu() {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.82),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Container(
+              width: 340,
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17131D),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFE0B34C)
+                      .withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'THE LAST SHIFT',
+                    style: TextStyle(
+                      color: Color(0xFFE0B34C),
+                      fontSize: 12,
+                      letterSpacing: 3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'JOGO EM PAUSA',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'O turno ainda não terminou...',
+                    style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _pauseMenuButton(
+                    text: 'CONTINUAR A JOGAR',
+                    icon: Icons.play_arrow_rounded,
+                    onPressed: _resumeGame,
+                    color: const Color(0xFFE0B34C),
+                  ),
+                  const SizedBox(height: 10),
+                  _pauseMenuButton(
+                    text: 'REINICIAR TURNO',
+                    icon: Icons.restart_alt_rounded,
+                    onPressed: _restartGame,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(height: 10),
+                  _pauseMenuButton(
+                    text: 'VOLTAR AO MENU',
+                    icon: Icons.logout_rounded,
+                    onPressed: _exitGame,
+                    color: const Color(0xFFE57373),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+
+        if (_isPaused) {
+          _resumeGame();
+        } else {
+          _pauseGame();
+        }
+      },
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(
@@ -75,17 +317,41 @@ class _GameScreenState extends State<GameScreen> {
               child: AspectRatio(
                 aspectRatio: 1672 / 941,
                 child: GameWidget(
+                  key: ObjectKey(game),
                   game: game,
                 ),
               ),
             ),
-            Positioned(
-              left: 20,
-              bottom: 18,
-              child: _VirtualJoystick(
-                onDirectionChanged: game.setMovement,
+            if (!_isPaused)
+              Positioned(
+                left: 20,
+                bottom: 18,
+                child: _VirtualJoystick(
+                  onDirectionChanged: game.setMovement,
+                ),
               ),
-            ),
+            if (!_isPaused)
+              Positioned(
+                top: 16,
+                right: 20,
+                child: Material(
+                  color: Colors.black.withValues(
+                    alpha: 0.50,
+                  ),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    onPressed: _pauseGame,
+                    tooltip: 'Pausar jogo',
+                    icon: const Icon(
+                      Icons.pause_rounded,
+                      color: Color(0xFFE0B34C),
+                      size: 28,
+                    ),
+                  ),
+                ),
+              ),
+            if (_isPaused)
+              _buildPauseMenu(),
           ],
         ),
       ),
