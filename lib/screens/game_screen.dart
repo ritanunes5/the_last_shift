@@ -1,4 +1,3 @@
-
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,21 +18,42 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen>
+    with SingleTickerProviderStateMixin {
   late TheLastShiftGame game;
+  late final AnimationController _roomFade;
 
   bool _isPaused = false;
+  bool _isNearExit = false;
+  bool _isTransitioning = false;
 
   static const MethodChannel _immersiveChannel =
   MethodChannel('the_last_shift/immersive');
+
+  TheLastShiftGame _createGame() {
+    return TheLastShiftGame(
+      characterAsset: widget.characterAsset,
+      onExitProximityChanged: (nearby) {
+        if (!mounted || _isNearExit == nearby) return;
+
+        setState(() {
+          _isNearExit = nearby;
+        });
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
 
-    game = TheLastShiftGame(
-      characterAsset: widget.characterAsset,
+    _roomFade = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+      reverseDuration: const Duration(milliseconds: 350),
     );
+
+    game = _createGame();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -60,7 +80,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _pauseGame() {
-    if (_isPaused) return;
+    if (_isPaused || _isTransitioning) return;
 
     game.stopMoving();
     game.pauseEngine();
@@ -71,6 +91,8 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _resumeGame() {
+    if (_isTransitioning) return;
+
     game.stopMoving();
     game.resumeEngine();
 
@@ -148,12 +170,65 @@ class _GameScreenState extends State<GameScreen> {
     game.pauseEngine();
 
     setState(() {
-      game = TheLastShiftGame(
-        characterAsset: widget.characterAsset,
-      );
+      game = _createGame();
 
       _isPaused = false;
+      _isNearExit = false;
+      _isTransitioning = false;
     });
+  }
+
+  Future<void> _interactWithExit() async {
+    if (_isPaused ||
+        _isTransitioning ||
+        !game.isNearExit) {
+      return;
+    }
+
+    game.stopMoving();
+    game.pauseEngine();
+
+    setState(() {
+      _isTransitioning = true;
+    });
+
+    try {
+      await _roomFade.forward(from: 0).orCancel;
+
+      if (!mounted) return;
+
+      game.changeRoom();
+
+      game.stopMoving();
+      game.resumeEngine();
+
+      setState(() {
+        _isNearExit = game.isNearExit;
+      });
+
+      await WidgetsBinding.instance.endOfFrame;
+
+      if (!mounted) return;
+
+      await Future<void>.delayed(
+        const Duration(milliseconds: 150),
+      );
+
+      if (!mounted) return;
+
+      await _roomFade.reverse().orCancel;
+    } on TickerCanceled {
+      return;
+    } finally {
+      if (mounted) {
+        game.stopMoving();
+        game.resumeEngine();
+
+        setState(() {
+          _isTransitioning = false;
+        });
+      }
+    }
   }
 
   Future<void> _exitGame() async {
@@ -175,6 +250,8 @@ class _GameScreenState extends State<GameScreen> {
   void dispose() {
     game.stopMoving();
     game.pauseEngine();
+
+    _roomFade.dispose();
 
     _setImmersiveMode(false);
 
@@ -300,7 +377,7 @@ class _GameScreenState extends State<GameScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || _isTransitioning) return;
 
         if (_isPaused) {
           _resumeGame();
@@ -322,7 +399,7 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             ),
-            if (!_isPaused)
+            if (!_isPaused && !_isTransitioning)
               Positioned(
                 left: 20,
                 bottom: 18,
@@ -330,7 +407,7 @@ class _GameScreenState extends State<GameScreen> {
                   onDirectionChanged: game.setMovement,
                 ),
               ),
-            if (!_isPaused)
+            if (!_isPaused && !_isTransitioning)
               Positioned(
                 top: 16,
                 right: 20,
@@ -350,8 +427,56 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                 ),
               ),
+            if (!_isPaused &&
+                !_isTransitioning &&
+                _isNearExit)
+              Positioned(
+                right: 20,
+                bottom: 18,
+                child: OutlinedButton.icon(
+                  onPressed: _interactWithExit,
+                  icon: const Icon(
+                    Icons.door_front_door_outlined,
+                    size: 24,
+                  ),
+                  label: Text(
+                    game.isInHallway
+                        ? 'VOLTAR À SALA'
+                        : 'ABRIR PORTA',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor:
+                    const Color(0xFFE0B34C),
+                    backgroundColor: Colors.black87,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    side: const BorderSide(
+                      color: Color(0xFFE0B34C),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                      BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
             if (_isPaused)
               _buildPauseMenu(),
+            if (_isTransitioning)
+              Positioned.fill(
+                child: FadeTransition(
+                  opacity: _roomFade,
+                  child: const ColoredBox(
+                    color: Colors.black,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

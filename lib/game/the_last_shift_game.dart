@@ -8,12 +8,26 @@ import 'package:flame/game.dart';
 import 'animated_guard.dart';
 
 class TheLastShiftGame extends FlameGame {
-  TheLastShiftGame({required this.characterAsset});
+  TheLastShiftGame({
+    required this.characterAsset,
+    this.onExitProximityChanged,
+  });
+
+  final void Function(bool)? onExitProximityChanged;
+
+  bool _exitNearby = false;
+  bool _isInHallway = false;
+
+  bool get isNearExit => _exitNearby;
+  bool get isInHallway => _isInHallway;
 
   final String characterAsset;
 
   SpriteComponent? background;
   AnimatedGuard? player;
+
+  late Sprite _partyRoomSprite;
+  late Sprite _hallwaySprite;
 
   double movementX = 0;
   double movementY = 0;
@@ -34,7 +48,21 @@ class TheLastShiftGame extends FlameGame {
     Rect.fromLTRB(0.845, 0.700, 0.940, 0.748),
   ];
 
-  List<Rect> get obstacles => _obstacles
+  static const List<Rect> _hallwayObstacles = [
+    Rect.fromLTRB(0.400, 0.715, 0.480, 0.755),
+    Rect.fromLTRB(0.485, 0.715, 0.552, 0.755),
+
+    Rect.fromLTRB(0.000, 0.865, 0.078, 1.000),
+    Rect.fromLTRB(0.060, 0.900, 0.137, 1.000),
+
+    Rect.fromLTRB(0.916, 0.880, 1.000, 1.000),
+    Rect.fromLTRB(0.864, 0.915, 0.940, 1.000),
+  ];
+
+  List<Rect> get _activeObstacles =>
+      _isInHallway ? _hallwayObstacles : _obstacles;
+
+  List<Rect> get obstacles => _activeObstacles
       .map((r) => Rect.fromLTRB(
     r.left * size.x,
     r.top * size.y,
@@ -47,9 +75,15 @@ class TheLastShiftGame extends FlameGame {
   Future<void> onLoad() async {
     await super.onLoad();
 
-    final backgroundSprite = await loadSprite(
+    _partyRoomSprite = await loadSprite(
       'scenarios/party_room.png',
     );
+
+    _hallwaySprite = await loadSprite(
+      'scenarios/hallway.png',
+    );
+
+    final backgroundSprite = _partyRoomSprite;
 
     background = SpriteComponent(
       sprite: backgroundSprite,
@@ -205,6 +239,37 @@ class TheLastShiftGame extends FlameGame {
       ],
     ]);
 
+    _addForeground(
+      _hallwaySprite,
+      1.0,
+      const [
+        [
+          Offset(12, 760),
+          Offset(15, 755),
+          Offset(43, 749),
+          Offset(124, 749),
+          Offset(130, 755),
+          Offset(130, 807),
+          Offset(220, 807),
+          Offset(226, 814),
+          Offset(226, 928),
+          Offset(12, 928),
+        ],
+        [
+          Offset(1422, 825),
+          Offset(1429, 820),
+          Offset(1508, 820),
+          Offset(1508, 770),
+          Offset(1515, 765),
+          Offset(1608, 760),
+          Offset(1648, 768),
+          Offset(1648, 928),
+          Offset(1422, 928),
+        ],
+      ],
+      hallway: true,
+    );
+
     final characterPath = characterAsset.replaceFirst(
       'assets/images/',
       '',
@@ -235,14 +300,18 @@ class TheLastShiftGame extends FlameGame {
   void _addForeground(
       Sprite sprite,
       double depth,
-      List<List<Offset>> shapes,
-      ) {
+      List<List<Offset>> shapes, {
+        bool hallway = false,
+      }) {
     final layer = _RoomForeground(
       sprite,
       size.clone(),
       depth,
       shapes,
+      isHallwayLayer: hallway,
     );
+
+    layer.drawInRoom = _isInHallway == hallway;
 
     _foreground.add(layer);
     add(layer);
@@ -259,7 +328,70 @@ class TheLastShiftGame extends FlameGame {
 
   void stopMoving() => setMovement(0, 0);
 
+  void _updateExitProximity() {
+    final bool nearby;
+
+    if (_isInHallway) {
+      nearby =
+          _feet.x >= 0.180 &&
+              _feet.x <= 0.300 &&
+              _feet.y >= 0.740 &&
+              _feet.y <= 0.790;
+    } else {
+      nearby =
+          _feet.x >= 0.045 &&
+              _feet.x <= 0.135 &&
+              _feet.y >= 0.735 &&
+              _feet.y <= 0.772;
+    }
+
+    if (nearby == _exitNearby) return;
+
+    _exitNearby = nearby;
+
+    onExitProximityChanged?.call(nearby);
+  }
+
+  bool changeRoom() {
+    if (!_exitNearby ||
+        background == null ||
+        player == null) {
+      return false;
+    }
+
+    stopMoving();
+    player?.setMotion(0, 0);
+
+    _isInHallway = !_isInHallway;
+
+    if (_isInHallway) {
+      background!.sprite = _hallwaySprite;
+
+      _feet.setValues(0.240, 0.810);
+    } else {
+      background!.sprite = _partyRoomSprite;
+
+      _feet.setValues(0.160, 0.755);
+    }
+
+    for (final layer in _foreground) {
+      layer.drawInRoom =
+          layer.isHallwayLayer == _isInHallway;
+    }
+
+    background!.size = size.clone();
+
+    _syncPlayer();
+    _updateExitProximity();
+
+    return true;
+  }
+
   double _floorTop(double x) {
+    if (_isInHallway) {
+      return 0.735;
+    }
+
     if (x >= 0.940) {
       return 0.770;
     }
@@ -277,14 +409,17 @@ class TheLastShiftGame extends FlameGame {
   bool _canStand(Vector2 feet) {
     final hitbox = _footbox(feet);
 
+    final floorBottom =
+    _isInHallway ? 0.900 : 0.987;
+
     if (hitbox.left < 0.025 ||
         hitbox.right > 0.955 ||
         hitbox.top < _floorTop(feet.x) ||
-        hitbox.bottom > 0.987) {
+        hitbox.bottom > floorBottom) {
       return false;
     }
 
-    return !_obstacles.any(
+    return !_activeObstacles.any(
           (obstacle) => obstacle.overlaps(hitbox),
     );
   }
@@ -383,6 +518,7 @@ class TheLastShiftGame extends FlameGame {
     );
 
     _syncPlayer();
+    _updateExitProximity();
   }
 
   @override
@@ -404,8 +540,9 @@ class _RoomForeground extends SpriteComponent {
       Sprite sprite,
       Vector2 roomSize,
       double depth,
-      this.shapes,
-      ) : super(
+      this.shapes, {
+        this.isHallwayLayer = false,
+      }) : super(
     sprite: sprite,
     size: roomSize,
     priority: (depth * 10000).round(),
@@ -414,9 +551,14 @@ class _RoomForeground extends SpriteComponent {
   }
 
   final List<List<Offset>> shapes;
+  final bool isHallwayLayer;
+
+  bool drawInRoom = true;
 
   @override
   void render(Canvas canvas) {
+    if (!drawInRoom) return;
+
     final path = Path();
 
     for (final shape in shapes) {
