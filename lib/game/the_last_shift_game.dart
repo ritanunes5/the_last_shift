@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -6,6 +5,12 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 
 import 'animated_guard.dart';
+
+enum GameRoom {
+  partyRoom,
+  hallway,
+  securityOffice,
+}
 
 class TheLastShiftGame extends FlameGame {
   TheLastShiftGame({
@@ -15,11 +20,32 @@ class TheLastShiftGame extends FlameGame {
 
   final void Function(bool)? onExitProximityChanged;
 
-  bool _exitNearby = false;
-  bool _isInHallway = false;
+  GameRoom _currentRoom = GameRoom.partyRoom;
+  GameRoom? _exitDestination;
 
-  bool get isNearExit => _exitNearby;
-  bool get isInHallway => _isInHallway;
+  bool get isNearExit => _exitDestination != null;
+  bool get isInHallway => _currentRoom == GameRoom.hallway;
+  bool get isInOffice => _currentRoom == GameRoom.securityOffice;
+
+  GameRoom get currentRoom => _currentRoom;
+
+  String get exitLabel {
+    switch (_exitDestination) {
+      case GameRoom.partyRoom:
+        return 'VOLTAR À SALA';
+
+      case GameRoom.hallway:
+        return _currentRoom == GameRoom.securityOffice
+            ? 'VOLTAR AO CORREDOR'
+            : 'ENTRAR NO CORREDOR';
+
+      case GameRoom.securityOffice:
+        return 'ENTRAR NO ESCRITÓRIO';
+
+      case null:
+        return 'ABRIR PORTA';
+    }
+  }
 
   final String characterAsset;
 
@@ -28,6 +54,7 @@ class TheLastShiftGame extends FlameGame {
 
   late Sprite _partyRoomSprite;
   late Sprite _hallwaySprite;
+  late Sprite _securityOfficeSprite;
 
   double movementX = 0;
   double movementY = 0;
@@ -59,8 +86,33 @@ class TheLastShiftGame extends FlameGame {
     Rect.fromLTRB(0.864, 0.915, 0.940, 1.000),
   ];
 
-  List<Rect> get _activeObstacles =>
-      _isInHallway ? _hallwayObstacles : _obstacles;
+  static const List<Rect> _officeObstacles = [
+    Rect.fromLTRB(0.280, 0.725, 0.695, 0.753),
+
+    Rect.fromLTRB(0.460, 0.745, 0.555, 0.780),
+
+    Rect.fromLTRB(0.210, 0.720, 0.273, 0.745),
+
+    Rect.fromLTRB(0.698, 0.720, 0.770, 0.747),
+    Rect.fromLTRB(0.770, 0.718, 0.836, 0.765),
+
+    Rect.fromLTRB(0.000, 0.900, 0.067, 1.000),
+    Rect.fromLTRB(0.038, 0.955, 0.138, 1.000),
+
+    Rect.fromLTRB(0.926, 0.920, 1.000, 1.000),
+    Rect.fromLTRB(0.876, 0.965, 0.950, 1.000),
+  ];
+
+  List<Rect> get _activeObstacles {
+    switch (_currentRoom) {
+      case GameRoom.partyRoom:
+        return _obstacles;
+      case GameRoom.hallway:
+        return _hallwayObstacles;
+      case GameRoom.securityOffice:
+        return _officeObstacles;
+    }
+  }
 
   List<Rect> get obstacles => _activeObstacles
       .map((r) => Rect.fromLTRB(
@@ -81,6 +133,10 @@ class TheLastShiftGame extends FlameGame {
 
     _hallwaySprite = await loadSprite(
       'scenarios/hallway.png',
+    );
+
+    _securityOfficeSprite = await loadSprite(
+      'scenarios/security_office.png',
     );
 
     final backgroundSprite = _partyRoomSprite;
@@ -267,7 +323,83 @@ class TheLastShiftGame extends FlameGame {
           Offset(1422, 928),
         ],
       ],
-      hallway: true,
+      room: GameRoom.hallway,
+    );
+
+    _addForeground(
+      _securityOfficeSprite,
+      0.780,
+      const [
+        [
+          Offset(824, 506),
+          Offset(844, 500),
+          Offset(906, 500),
+          Offset(926, 506),
+          Offset(938, 520),
+          Offset(934, 558),
+          Offset(928, 602),
+          Offset(916, 612),
+          Offset(914, 630),
+          Offset(904, 640),
+          Offset(884, 642),
+          Offset(850, 646),
+          Offset(850, 672),
+          Offset(900, 686),
+          Offset(910, 698),
+          Offset(910, 710),
+          Offset(898, 716),
+          Offset(886, 712),
+          Offset(886, 704),
+          Offset(850, 694),
+          Offset(850, 716),
+          Offset(842, 724),
+          Offset(830, 720),
+          Offset(828, 694),
+          Offset(790, 700),
+          Offset(782, 712),
+          Offset(768, 712),
+          Offset(764, 702),
+          Offset(772, 690),
+          Offset(824, 674),
+          Offset(824, 646),
+          Offset(794, 640),
+          Offset(764, 632),
+          Offset(756, 626),
+          Offset(756, 610),
+          Offset(764, 600),
+          Offset(810, 596),
+          Offset(816, 552),
+        ],
+      ],
+      room: GameRoom.securityOffice,
+    );
+
+    _addForeground(
+      _securityOfficeSprite,
+      1.0,
+      const [
+        [
+          Offset(0, 754),
+          Offset(108, 754),
+          Offset(112, 760),
+          Offset(112, 834),
+          Offset(222, 834),
+          Offset(228, 840),
+          Offset(228, 928),
+          Offset(0, 928),
+        ],
+        [
+          Offset(1442, 862),
+          Offset(1450, 858),
+          Offset(1524, 858),
+          Offset(1524, 796),
+          Offset(1530, 790),
+          Offset(1648, 786),
+          Offset(1648, 928),
+          Offset(1442, 928),
+        ],
+      ],
+      room: GameRoom.securityOffice,
     );
 
     final characterPath = characterAsset.replaceFirst(
@@ -301,17 +433,17 @@ class TheLastShiftGame extends FlameGame {
       Sprite sprite,
       double depth,
       List<List<Offset>> shapes, {
-        bool hallway = false,
+        GameRoom room = GameRoom.partyRoom,
       }) {
     final layer = _RoomForeground(
       sprite,
       size.clone(),
       depth,
       shapes,
-      isHallwayLayer: hallway,
+      room: room,
     );
 
-    layer.drawInRoom = _isInHallway == hallway;
+    layer.drawInRoom = _currentRoom == room;
 
     _foreground.add(layer);
     add(layer);
@@ -328,32 +460,61 @@ class TheLastShiftGame extends FlameGame {
 
   void stopMoving() => setMovement(0, 0);
 
-  void _updateExitProximity() {
-    final bool nearby;
+  GameRoom? _detectExit() {
+    switch (_currentRoom) {
+      case GameRoom.partyRoom:
+        if (_feet.x >= 0.045 &&
+            _feet.x <= 0.135 &&
+            _feet.y >= 0.735 &&
+            _feet.y <= 0.772) {
+          return GameRoom.hallway;
+        }
+        break;
 
-    if (_isInHallway) {
-      nearby =
-          _feet.x >= 0.180 &&
-              _feet.x <= 0.300 &&
-              _feet.y >= 0.740 &&
-              _feet.y <= 0.790;
-    } else {
-      nearby =
-          _feet.x >= 0.045 &&
-              _feet.x <= 0.135 &&
-              _feet.y >= 0.735 &&
-              _feet.y <= 0.772;
+      case GameRoom.hallway:
+        if (_feet.x >= 0.180 &&
+            _feet.x <= 0.300 &&
+            _feet.y >= 0.740 &&
+            _feet.y <= 0.790) {
+          return GameRoom.partyRoom;
+        }
+
+        if (_feet.x >= 0.790 &&
+            _feet.x <= 0.915 &&
+            _feet.y >= 0.740 &&
+            _feet.y <= 0.790) {
+          return GameRoom.securityOffice;
+        }
+        break;
+
+      case GameRoom.securityOffice:
+        if (_feet.x >= 0.065 &&
+            _feet.x <= 0.180 &&
+            _feet.y <= _floorTop(_feet.x) + 0.080) {
+          return GameRoom.hallway;
+        }
+        break;
     }
 
-    if (nearby == _exitNearby) return;
+    return null;
+  }
 
-    _exitNearby = nearby;
+  void _updateExitProximity() {
+    final destination = _detectExit();
 
-    onExitProximityChanged?.call(nearby);
+    if (destination == _exitDestination) return;
+
+    _exitDestination = destination;
+
+    onExitProximityChanged?.call(
+      destination != null,
+    );
   }
 
   bool changeRoom() {
-    if (!_exitNearby ||
+    final destination = _exitDestination;
+
+    if (destination == null ||
         background == null ||
         player == null) {
       return false;
@@ -362,21 +523,36 @@ class TheLastShiftGame extends FlameGame {
     stopMoving();
     player?.setMotion(0, 0);
 
-    _isInHallway = !_isInHallway;
+    final previousRoom = _currentRoom;
 
-    if (_isInHallway) {
-      background!.sprite = _hallwaySprite;
+    _currentRoom = destination;
 
-      _feet.setValues(0.240, 0.810);
-    } else {
-      background!.sprite = _partyRoomSprite;
+    switch (_currentRoom) {
+      case GameRoom.partyRoom:
+        background!.sprite = _partyRoomSprite;
 
-      _feet.setValues(0.160, 0.755);
+        _feet.setValues(0.160, 0.755);
+        break;
+
+      case GameRoom.hallway:
+        background!.sprite = _hallwaySprite;
+
+        if (previousRoom == GameRoom.securityOffice) {
+          _feet.setValues(0.850, 0.810);
+        } else {
+          _feet.setValues(0.240, 0.810);
+        }
+        break;
+
+      case GameRoom.securityOffice:
+        background!.sprite = _securityOfficeSprite;
+
+        _feet.setValues(0.120, 0.840);
+        break;
     }
 
     for (final layer in _foreground) {
-      layer.drawInRoom =
-          layer.isHallwayLayer == _isInHallway;
+      layer.drawInRoom = layer.room == _currentRoom;
     }
 
     background!.size = size.clone();
@@ -388,15 +564,46 @@ class TheLastShiftGame extends FlameGame {
   }
 
   double _floorTop(double x) {
-    if (_isInHallway) {
-      return 0.735;
-    }
+    switch (_currentRoom) {
+      case GameRoom.partyRoom:
+        if (x >= 0.940) {
+          return 0.770;
+        }
 
-    if (x >= 0.940) {
-      return 0.770;
-    }
+        return 0.735;
 
-    return 0.735;
+      case GameRoom.hallway:
+        return 0.735;
+
+      case GameRoom.securityOffice:
+        if (x <= 0.140) {
+          return 0.765 + (0.140 - x) * 0.35;
+        }
+
+        if (x < 0.230) {
+          return 0.735 +
+              ((0.230 - x) / 0.090) * 0.030;
+        }
+
+        if (x > 0.820) {
+          return 0.735 + (x - 0.820) * 0.80;
+        }
+
+        return 0.735;
+    }
+  }
+
+  double get _floorBottom {
+    switch (_currentRoom) {
+      case GameRoom.partyRoom:
+        return 0.987;
+
+      case GameRoom.hallway:
+        return 0.900;
+
+      case GameRoom.securityOffice:
+        return 0.970;
+    }
   }
 
   Rect _footbox(Vector2 feet) => Rect.fromLTRB(
@@ -409,13 +616,19 @@ class TheLastShiftGame extends FlameGame {
   bool _canStand(Vector2 feet) {
     final hitbox = _footbox(feet);
 
-    final floorBottom =
-    _isInHallway ? 0.900 : 0.987;
+    final bool inOffice =
+        _currentRoom == GameRoom.securityOffice;
 
-    if (hitbox.left < 0.025 ||
-        hitbox.right > 0.955 ||
+    final double leftWall =
+    inOffice ? 0.065 : 0.025;
+
+    final double rightWall =
+    inOffice ? 0.935 : 0.955;
+
+    if (hitbox.left < leftWall ||
+        hitbox.right > rightWall ||
         hitbox.top < _floorTop(feet.x) ||
-        hitbox.bottom > floorBottom) {
+        hitbox.bottom > _floorBottom) {
       return false;
     }
 
@@ -435,7 +648,11 @@ class TheLastShiftGame extends FlameGame {
         .clamp(0.0, 1.0)
         .toDouble();
 
-    final height = size.y * (0.30 + 0.07 * depth);
+    final height = size.y * (
+        _currentRoom == GameRoom.securityOffice
+            ? 0.42 + 0.06 * depth
+            : 0.30 + 0.07 * depth
+    );
 
     character.size.setValues(
       height * 96 / 128,
@@ -541,7 +758,7 @@ class _RoomForeground extends SpriteComponent {
       Vector2 roomSize,
       double depth,
       this.shapes, {
-        this.isHallwayLayer = false,
+        this.room = GameRoom.partyRoom,
       }) : super(
     sprite: sprite,
     size: roomSize,
@@ -551,7 +768,7 @@ class _RoomForeground extends SpriteComponent {
   }
 
   final List<List<Offset>> shapes;
-  final bool isHallwayLayer;
+  final GameRoom room;
 
   bool drawInRoom = true;
 

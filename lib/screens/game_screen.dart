@@ -1,3 +1,4 @@
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -440,9 +441,7 @@ class _GameScreenState extends State<GameScreen>
                     size: 24,
                   ),
                   label: Text(
-                    game.isInHallway
-                        ? 'VOLTAR À SALA'
-                        : 'ABRIR PORTA',
+                    game.exitLabel,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1,
