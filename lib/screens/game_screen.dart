@@ -1,4 +1,3 @@
-
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
 import '../game/night_timer.dart';
+import '../game/power_system.dart';
 import 'security_cameras_screen.dart';
 
 class GameScreen extends StatefulWidget {
@@ -26,6 +26,10 @@ class _GameScreenState extends State<GameScreen>
   late TheLastShiftGame game;
   late final AnimationController _roomFade;
   late final NightTimer _nightTimer;
+  late final PowerSystem _powerSystem;
+  late final Listenable _hudUpdates;
+
+  int _lastPowerSecond = 0;
 
   bool _isPaused = false;
   bool _isNearExit = false;
@@ -77,6 +81,13 @@ class _GameScreenState extends State<GameScreen>
     );
 
     _nightTimer = NightTimer();
+    _powerSystem = PowerSystem();
+
+    _hudUpdates = Listenable.merge([
+      _nightTimer,
+      _powerSystem,
+    ]);
+
     _nightTimer.addListener(_onNightTimerChanged);
 
     game = _createGame();
@@ -108,15 +119,30 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _onNightTimerChanged() {
-    if (!mounted ||
-        !_nightTimer.isFinished ||
-        _hasWon) {
-      return;
+    if (!mounted || _hasWon) return;
+
+    final elapsedSeconds = _nightTimer.elapsedSeconds;
+
+    final deltaSeconds =
+        elapsedSeconds - _lastPowerSecond;
+
+    _lastPowerSecond = elapsedSeconds;
+
+    if (deltaSeconds > 0) {
+      _powerSystem.update(deltaSeconds.toDouble());
     }
+
+    if (!_powerSystem.hasPower && _areCamerasOpen) {
+      _closeCameras();
+    }
+
+    if (!_nightTimer.isFinished) return;
 
     game.stopMoving();
     game.player?.setMotion(0, 0);
     game.pauseEngine();
+
+    _powerSystem.setCamerasOpen(false);
 
     setState(() {
       _hasWon = true;
@@ -145,12 +171,15 @@ class _GameScreenState extends State<GameScreen>
   void _openCameras() {
     if (!_controlsAvailable ||
         !game.isInOffice ||
-        !game.isNearDesk) {
+        !game.isNearDesk ||
+        !_powerSystem.hasPower) {
       return;
     }
 
     game.stopMoving();
     game.player?.setMotion(0, 0);
+
+    _powerSystem.setCamerasOpen(true);
 
     setState(() {
       _areCamerasOpen = true;
@@ -161,6 +190,8 @@ class _GameScreenState extends State<GameScreen>
     if (!_areCamerasOpen) return;
 
     game.stopMoving();
+
+    _powerSystem.setCamerasOpen(false);
 
     setState(() {
       _areCamerasOpen = false;
@@ -283,7 +314,10 @@ class _GameScreenState extends State<GameScreen>
     game.stopMoving();
     game.pauseEngine();
 
+    _lastPowerSecond = 0;
+
     _nightTimer.reset();
+    _powerSystem.reset();
     _roomFade.reset();
 
     setState(() {
@@ -371,6 +405,7 @@ class _GameScreenState extends State<GameScreen>
     if (!mounted) return;
 
     _nightTimer.pause();
+    _powerSystem.setCamerasOpen(false);
 
     game.stopMoving();
     game.pauseEngine();
@@ -384,6 +419,7 @@ class _GameScreenState extends State<GameScreen>
 
     _nightTimer.removeListener(_onNightTimerChanged);
     _nightTimer.dispose();
+    _powerSystem.dispose();
 
     game.stopMoving();
     game.pauseEngine();
@@ -509,74 +545,287 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Color get _energyColor {
+    if (_powerSystem.energy <= 20) {
+      return const Color(0xFFE57373);
+    }
+
+    if (_powerSystem.energy <= 50) {
+      return const Color(0xFFE0B34C);
+    }
+
+    return const Color(0xFF91C99B);
+  }
+
+  Widget _buildClockPanel(Color clockColor) {
+    return SizedBox(
+      width: 86,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'NOITE 1',
+            style: TextStyle(
+              color: clockColor,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _nightTimer.formattedTime,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 25,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: _nightTimer.progress,
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              valueColor:
+              AlwaysStoppedAnimation<Color>(
+                clockColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEnergyPanel() {
+    return SizedBox(
+      width: 100,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.battery_charging_full,
+                size: 13,
+                color: _energyColor,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'ENERGIA',
+                style: TextStyle(
+                  color: _energyColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${_powerSystem.percentage}%',
+            style: TextStyle(
+              color: _energyColor,
+              fontSize: 25,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: _powerSystem.progress,
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              valueColor:
+              AlwaysStoppedAnimation<Color>(
+                _energyColor,
+              ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              const Text(
+                'USO',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 6),
+              ...List.generate(
+                4,
+                    (index) {
+                  final active =
+                      index < _powerSystem.usageLevel;
+
+                  return Container(
+                    width: 8,
+                    height: 12,
+                    margin: const EdgeInsets.only(
+                      right: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? _energyColor
+                          : Colors.white12,
+                      borderRadius:
+                      BorderRadius.circular(2),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNightClock() {
     return Positioned(
-      left: _areCamerasOpen ? null : 20,
-      top: _areCamerasOpen ? null : 16,
-      right: _areCamerasOpen ? 14 : null,
-      bottom: _areCamerasOpen ? 14 : null,
+      left: 20,
+      top: 16,
       child: IgnorePointer(
         child: AnimatedBuilder(
-          animation: _nightTimer,
+          animation: _hudUpdates,
           builder: (context, child) {
-            final clockColor = _areCamerasOpen
-                ? const Color(0xFF91C99B)
-                : const Color(0xFFE0B34C);
+            const clockColor = Color(0xFFE0B34C);
 
             return Container(
-              width: 110,
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 8,
               ),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.80),
+                color: Colors.black.withValues(
+                  alpha: 0.80,
+                ),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: clockColor.withValues(alpha: 0.65),
+                  color: clockColor.withValues(
+                    alpha: 0.65,
+                  ),
                 ),
               ),
-              child: Column(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment:
+                CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'NOITE 1',
-                    style: TextStyle(
-                      color: clockColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _nightTimer.formattedTime,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 25,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: _nightTimer.progress,
-                      minHeight: 4,
-                      backgroundColor: Colors.white12,
-                      valueColor:
-                      AlwaysStoppedAnimation<Color>(
-                        clockColor,
-                      ),
-                    ),
-                  ),
+                  _buildClockPanel(clockColor),
+
+                  const SizedBox(width: 14),
+
+                  _buildEnergyPanel(),
                 ],
               ),
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildCameraStatusBar() {
+    return Container(
+      height: 44,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+      ),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0B100D),
+        border: Border(
+          top: BorderSide(
+            color: Color(0xFF405247),
+          ),
+        ),
+      ),
+      child: AnimatedBuilder(
+        animation: _hudUpdates,
+        builder: (context, child) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'NOITE 1',
+                  style: TextStyle(
+                    color: Color(0xFF91C99B),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  _nightTimer.formattedTime,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Icon(
+                  Icons.battery_charging_full,
+                  color: _energyColor,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'ENERGIA ${_powerSystem.percentage}%',
+                  style: TextStyle(
+                    color: _energyColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 24),
+                const Text(
+                  'USO',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ...List.generate(
+                  4,
+                      (index) {
+                    return Container(
+                      width: 9,
+                      height: 16,
+                      margin: const EdgeInsets.only(
+                        right: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                        index < _powerSystem.usageLevel
+                            ? _energyColor
+                            : Colors.white12,
+                        borderRadius:
+                        BorderRadius.circular(2),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -639,6 +888,16 @@ class _GameScreenState extends State<GameScreen>
                       fontSize: 14,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Energia restante: '
+                        '${_powerSystem.percentage}%',
+                    style: TextStyle(
+                      color: _energyColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   const Text(
                     'Mas a pizzaria ainda guarda segredos...',
@@ -675,33 +934,50 @@ class _GameScreenState extends State<GameScreen>
     return Positioned(
       right: 20,
       bottom: 18,
-      child: OutlinedButton.icon(
-        onPressed: _openCameras,
-        icon: const Icon(
-          Icons.videocam_outlined,
-          size: 24,
-        ),
-        label: const Text(
-          'ACEDER ÀS CÂMARAS',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF91C99B),
-          backgroundColor: Colors.black87,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 14,
-          ),
-          side: const BorderSide(
-            color: Color(0xFF91C99B),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
+      child: AnimatedBuilder(
+        animation: _powerSystem,
+        builder: (context, child) {
+          final hasPower = _powerSystem.hasPower;
+
+          final buttonColor = hasPower
+              ? const Color(0xFF91C99B)
+              : const Color(0xFFE57373);
+
+          return OutlinedButton.icon(
+            onPressed: hasPower ? _openCameras : null,
+            icon: Icon(
+              hasPower
+                  ? Icons.videocam_outlined
+                  : Icons.videocam_off_outlined,
+              size: 24,
+            ),
+            label: Text(
+              hasPower
+                  ? 'ACEDER ÀS CÂMARAS'
+                  : 'SEM ENERGIA',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: buttonColor,
+              disabledForegroundColor: buttonColor,
+              backgroundColor: Colors.black87,
+              disabledBackgroundColor: Colors.black87,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
+              ),
+              side: BorderSide(
+                color: buttonColor,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -815,14 +1091,22 @@ class _GameScreenState extends State<GameScreen>
 
             if (_areCamerasOpen && !_hasWon)
               Positioned.fill(
-                child: SecurityCamerasScreen(
-                  onClose: _closeCameras,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SecurityCamerasScreen(
+                        onClose: _closeCameras,
+                      ),
+                    ),
+                    _buildCameraStatusBar(),
+                  ],
                 ),
               ),
 
             if (!_isPaused &&
                 !_isTransitioning &&
-                !_hasWon)
+                !_hasWon &&
+                !_areCamerasOpen)
               _buildNightClock(),
 
             if (_isTransitioning && !_hasWon)
