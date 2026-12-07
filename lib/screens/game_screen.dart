@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
+import '../game/night_timer.dart';
 import 'security_cameras_screen.dart';
 
 class GameScreen extends StatefulWidget {
@@ -21,20 +22,24 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TheLastShiftGame game;
   late final AnimationController _roomFade;
+  late final NightTimer _nightTimer;
 
   bool _isPaused = false;
   bool _isNearExit = false;
   bool _isTransitioning = false;
   bool _isNearDesk = false;
   bool _areCamerasOpen = false;
+  bool _hasWon = false;
+  bool _appIsActive = true;
 
   bool get _controlsAvailable =>
       !_isPaused &&
           !_isTransitioning &&
-          !_areCamerasOpen;
+          !_areCamerasOpen &&
+          !_hasWon;
 
   static const MethodChannel _immersiveChannel =
   MethodChannel('the_last_shift/immersive');
@@ -63,18 +68,60 @@ class _GameScreenState extends State<GameScreen>
   void initState() {
     super.initState();
 
+    WidgetsBinding.instance.addObserver(this);
+
     _roomFade = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
       reverseDuration: const Duration(milliseconds: 350),
     );
 
+    _nightTimer = NightTimer();
+    _nightTimer.addListener(_onNightTimerChanged);
+
     game = _createGame();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _setImmersiveMode(true);
+
+        if (_appIsActive && !_isPaused && !_hasWon) {
+          _nightTimer.start();
+        }
       }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appIsActive = state == AppLifecycleState.resumed;
+
+    if (!_appIsActive) {
+      game.stopMoving();
+      _nightTimer.pause();
+      return;
+    }
+
+    if (!_isPaused && !_hasWon) {
+      _nightTimer.resume();
+    }
+  }
+
+  void _onNightTimerChanged() {
+    if (!mounted ||
+        !_nightTimer.isFinished ||
+        _hasWon) {
+      return;
+    }
+
+    game.stopMoving();
+    game.player?.setMotion(0, 0);
+    game.pauseEngine();
+
+    setState(() {
+      _hasWon = true;
+      _areCamerasOpen = false;
+      _isPaused = false;
     });
   }
 
@@ -139,10 +186,16 @@ class _GameScreenState extends State<GameScreen>
     setState(() {
       _isPaused = true;
     });
+
+    _nightTimer.pause();
   }
 
   void _resumeGame() {
-    if (_isTransitioning || _areCamerasOpen) return;
+    if (_isTransitioning ||
+        _areCamerasOpen ||
+        _hasWon) {
+      return;
+    }
 
     game.stopMoving();
     game.resumeEngine();
@@ -150,6 +203,10 @@ class _GameScreenState extends State<GameScreen>
     setState(() {
       _isPaused = false;
     });
+
+    if (_appIsActive) {
+      _nightTimer.resume();
+    }
   }
 
   Future<bool> _showConfirmation({
@@ -209,16 +266,25 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _restartGame() async {
-    final confirmed = await _showConfirmation(
-      title: 'Reiniciar turno?',
-      message: 'O progresso do turno atual será perdido.',
-      confirmText: 'Reiniciar',
-    );
+    if (_isTransitioning) return;
 
-    if (!mounted || !confirmed) return;
+    if (!_hasWon) {
+      final confirmed = await _showConfirmation(
+        title: 'Reiniciar turno?',
+        message: 'O progresso do turno atual será perdido.',
+        confirmText: 'Reiniciar',
+      );
+
+      if (!mounted || !confirmed) return;
+    }
+
+    if (!mounted) return;
 
     game.stopMoving();
     game.pauseEngine();
+
+    _nightTimer.reset();
+    _roomFade.reset();
 
     setState(() {
       game = _createGame();
@@ -228,7 +294,12 @@ class _GameScreenState extends State<GameScreen>
       _isTransitioning = false;
       _isNearDesk = false;
       _areCamerasOpen = false;
+      _hasWon = false;
     });
+
+    if (_appIsActive) {
+      _nightTimer.start();
+    }
   }
 
   Future<void> _interactWithExit() async {
@@ -246,7 +317,7 @@ class _GameScreenState extends State<GameScreen>
     try {
       await _roomFade.forward(from: 0).orCancel;
 
-      if (!mounted) return;
+      if (!mounted || _hasWon) return;
 
       game.changeRoom();
 
@@ -260,13 +331,13 @@ class _GameScreenState extends State<GameScreen>
 
       await WidgetsBinding.instance.endOfFrame;
 
-      if (!mounted) return;
+      if (!mounted || _hasWon) return;
 
       await Future<void>.delayed(
         const Duration(milliseconds: 150),
       );
 
-      if (!mounted) return;
+      if (!mounted || _hasWon) return;
 
       await _roomFade.reverse().orCancel;
     } on TickerCanceled {
@@ -274,7 +345,10 @@ class _GameScreenState extends State<GameScreen>
     } finally {
       if (mounted) {
         game.stopMoving();
-        game.resumeEngine();
+
+        if (!_hasWon && !_isPaused) {
+          game.resumeEngine();
+        }
 
         setState(() {
           _isTransitioning = false;
@@ -284,13 +358,19 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _exitGame() async {
-    final confirmed = await _showConfirmation(
-      title: 'Sair do turno?',
-      message: 'O progresso do turno atual será perdido.',
-      confirmText: 'Sair',
-    );
+    if (!_hasWon) {
+      final confirmed = await _showConfirmation(
+        title: 'Sair do turno?',
+        message: 'O progresso do turno atual será perdido.',
+        confirmText: 'Sair',
+      );
 
-    if (!mounted || !confirmed) return;
+      if (!mounted || !confirmed) return;
+    }
+
+    if (!mounted) return;
+
+    _nightTimer.pause();
 
     game.stopMoving();
     game.pauseEngine();
@@ -300,6 +380,11 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+
+    _nightTimer.removeListener(_onNightTimerChanged);
+    _nightTimer.dispose();
+
     game.stopMoving();
     game.pauseEngine();
 
@@ -424,6 +509,168 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _buildNightClock() {
+    return Positioned(
+      left: _areCamerasOpen ? null : 20,
+      top: _areCamerasOpen ? null : 16,
+      right: _areCamerasOpen ? 14 : null,
+      bottom: _areCamerasOpen ? 14 : null,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _nightTimer,
+          builder: (context, child) {
+            final clockColor = _areCamerasOpen
+                ? const Color(0xFF91C99B)
+                : const Color(0xFFE0B34C);
+
+            return Container(
+              width: 110,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.80),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: clockColor.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'NOITE 1',
+                    style: TextStyle(
+                      color: clockColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    _nightTimer.formattedTime,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: _nightTimer.progress,
+                      minHeight: 4,
+                      backgroundColor: Colors.white12,
+                      valueColor:
+                      AlwaysStoppedAnimation<Color>(
+                        clockColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVictoryScreen() {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.96),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: Container(
+              width: 350,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17131D),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFE0B34C),
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'THE LAST SHIFT',
+                    style: TextStyle(
+                      color: Color(0xFFE0B34C),
+                      fontSize: 12,
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '06:00',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 54,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'TURNO CONCLUÍDO!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFFE0B34C),
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sobreviveste à noite.',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Mas a pizzaria ainda guarda segredos...',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _pauseMenuButton(
+                    text: 'JOGAR NOVAMENTE',
+                    icon: Icons.restart_alt_rounded,
+                    onPressed: _restartGame,
+                    color: const Color(0xFFE0B34C),
+                  ),
+                  const SizedBox(height: 10),
+                  _pauseMenuButton(
+                    text: 'VOLTAR AO MENU',
+                    icon: Icons.logout_rounded,
+                    onPressed: _exitGame,
+                    color: Colors.white70,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCameraButton() {
     return Positioned(
       right: 20,
@@ -464,7 +711,7 @@ class _GameScreenState extends State<GameScreen>
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || _isTransitioning) return;
+        if (didPop || _isTransitioning || _hasWon) return;
 
         if (_areCamerasOpen) {
           _closeCameras();
@@ -563,17 +810,22 @@ class _GameScreenState extends State<GameScreen>
                 !_isNearExit)
               _buildCameraButton(),
 
-            if (_isPaused)
+            if (_isPaused && !_hasWon)
               _buildPauseMenu(),
 
-            if (_areCamerasOpen)
+            if (_areCamerasOpen && !_hasWon)
               Positioned.fill(
                 child: SecurityCamerasScreen(
                   onClose: _closeCameras,
                 ),
               ),
 
-            if (_isTransitioning)
+            if (!_isPaused &&
+                !_isTransitioning &&
+                !_hasWon)
+              _buildNightClock(),
+
+            if (_isTransitioning && !_hasWon)
               Positioned.fill(
                 child: FadeTransition(
                   opacity: _roomFade,
@@ -582,6 +834,9 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
               ),
+
+            if (_hasWon)
+              _buildVictoryScreen(),
           ],
         ),
       ),
