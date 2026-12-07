@@ -1,3 +1,4 @@
+
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -16,13 +17,18 @@ class TheLastShiftGame extends FlameGame {
   TheLastShiftGame({
     required this.characterAsset,
     this.onExitProximityChanged,
+    this.onDeskProximityChanged,
   });
 
   final void Function(bool)? onExitProximityChanged;
+  final void Function(bool)? onDeskProximityChanged;
 
   GameRoom _currentRoom = GameRoom.partyRoom;
   GameRoom? _exitDestination;
 
+  bool _isNearDesk = false;
+
+  bool get isNearDesk => _isNearDesk;
   bool get isNearExit => _exitDestination != null;
   bool get isInHallway => _currentRoom == GameRoom.hallway;
   bool get isInOffice => _currentRoom == GameRoom.securityOffice;
@@ -78,27 +84,20 @@ class TheLastShiftGame extends FlameGame {
   static const List<Rect> _hallwayObstacles = [
     Rect.fromLTRB(0.400, 0.715, 0.480, 0.755),
     Rect.fromLTRB(0.485, 0.715, 0.552, 0.755),
-
     Rect.fromLTRB(0.000, 0.865, 0.078, 1.000),
     Rect.fromLTRB(0.060, 0.900, 0.137, 1.000),
-
     Rect.fromLTRB(0.916, 0.880, 1.000, 1.000),
     Rect.fromLTRB(0.864, 0.915, 0.940, 1.000),
   ];
 
   static const List<Rect> _officeObstacles = [
     Rect.fromLTRB(0.280, 0.725, 0.695, 0.753),
-
     Rect.fromLTRB(0.460, 0.745, 0.555, 0.780),
-
     Rect.fromLTRB(0.210, 0.720, 0.273, 0.745),
-
     Rect.fromLTRB(0.698, 0.720, 0.770, 0.747),
     Rect.fromLTRB(0.770, 0.718, 0.836, 0.765),
-
     Rect.fromLTRB(0.000, 0.900, 0.067, 1.000),
     Rect.fromLTRB(0.038, 0.955, 0.138, 1.000),
-
     Rect.fromLTRB(0.926, 0.920, 1.000, 1.000),
     Rect.fromLTRB(0.876, 0.965, 0.950, 1.000),
   ];
@@ -460,6 +459,24 @@ class TheLastShiftGame extends FlameGame {
 
   void stopMoving() => setMovement(0, 0);
 
+  bool _detectDeskProximity() {
+    return _currentRoom == GameRoom.securityOffice &&
+        _feet.x >= 0.320 &&
+        _feet.x <= 0.680 &&
+        _feet.y >= 0.759 &&
+        _feet.y <= 0.855;
+  }
+
+  void _updateDeskProximity() {
+    final nearby = _detectDeskProximity();
+
+    if (nearby == _isNearDesk) return;
+
+    _isNearDesk = nearby;
+
+    onDeskProximityChanged?.call(nearby);
+  }
+
   GameRoom? _detectExit() {
     switch (_currentRoom) {
       case GameRoom.partyRoom:
@@ -559,6 +576,7 @@ class TheLastShiftGame extends FlameGame {
 
     _syncPlayer();
     _updateExitProximity();
+    _updateDeskProximity();
 
     return true;
   }
@@ -736,6 +754,7 @@ class TheLastShiftGame extends FlameGame {
 
     _syncPlayer();
     _updateExitProximity();
+    _updateDeskProximity();
   }
 
   @override

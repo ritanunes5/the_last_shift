@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
+import 'security_cameras_screen.dart';
 
 class GameScreen extends StatefulWidget {
   final String characterAsset;
@@ -27,6 +28,13 @@ class _GameScreenState extends State<GameScreen>
   bool _isPaused = false;
   bool _isNearExit = false;
   bool _isTransitioning = false;
+  bool _isNearDesk = false;
+  bool _areCamerasOpen = false;
+
+  bool get _controlsAvailable =>
+      !_isPaused &&
+          !_isTransitioning &&
+          !_areCamerasOpen;
 
   static const MethodChannel _immersiveChannel =
   MethodChannel('the_last_shift/immersive');
@@ -39,6 +47,13 @@ class _GameScreenState extends State<GameScreen>
 
         setState(() {
           _isNearExit = nearby;
+        });
+      },
+      onDeskProximityChanged: (nearby) {
+        if (!mounted || _isNearDesk == nearby) return;
+
+        setState(() {
+          _isNearDesk = nearby;
         });
       },
     );
@@ -80,8 +95,43 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
+  void _openCameras() {
+    if (!_controlsAvailable ||
+        !game.isInOffice ||
+        !game.isNearDesk) {
+      return;
+    }
+
+    game.stopMoving();
+    game.player?.setMotion(0, 0);
+
+    setState(() {
+      _areCamerasOpen = true;
+    });
+  }
+
+  void _closeCameras() {
+    if (!_areCamerasOpen) return;
+
+    game.stopMoving();
+
+    setState(() {
+      _areCamerasOpen = false;
+      _isNearDesk = game.isNearDesk;
+    });
+  }
+
+  void _handleMovement(double x, double y) {
+    if (!_controlsAvailable) {
+      game.stopMoving();
+      return;
+    }
+
+    game.setMovement(x, y);
+  }
+
   void _pauseGame() {
-    if (_isPaused || _isTransitioning) return;
+    if (!_controlsAvailable) return;
 
     game.stopMoving();
     game.pauseEngine();
@@ -92,7 +142,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _resumeGame() {
-    if (_isTransitioning) return;
+    if (_isTransitioning || _areCamerasOpen) return;
 
     game.stopMoving();
     game.resumeEngine();
@@ -176,13 +226,13 @@ class _GameScreenState extends State<GameScreen>
       _isPaused = false;
       _isNearExit = false;
       _isTransitioning = false;
+      _isNearDesk = false;
+      _areCamerasOpen = false;
     });
   }
 
   Future<void> _interactWithExit() async {
-    if (_isPaused ||
-        _isTransitioning ||
-        !game.isNearExit) {
+    if (!_controlsAvailable || !game.isNearExit) {
       return;
     }
 
@@ -205,6 +255,7 @@ class _GameScreenState extends State<GameScreen>
 
       setState(() {
         _isNearExit = game.isNearExit;
+        _isNearDesk = game.isNearDesk;
       });
 
       await WidgetsBinding.instance.endOfFrame;
@@ -373,12 +424,52 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _buildCameraButton() {
+    return Positioned(
+      right: 20,
+      bottom: 18,
+      child: OutlinedButton.icon(
+        onPressed: _openCameras,
+        icon: const Icon(
+          Icons.videocam_outlined,
+          size: 24,
+        ),
+        label: const Text(
+          'ACEDER ÀS CÂMARAS',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFF91C99B),
+          backgroundColor: Colors.black87,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 14,
+          ),
+          side: const BorderSide(
+            color: Color(0xFF91C99B),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || _isTransitioning) return;
+
+        if (_areCamerasOpen) {
+          _closeCameras();
+          return;
+        }
 
         if (_isPaused) {
           _resumeGame();
@@ -400,15 +491,17 @@ class _GameScreenState extends State<GameScreen>
                 ),
               ),
             ),
-            if (!_isPaused && !_isTransitioning)
+
+            if (_controlsAvailable)
               Positioned(
                 left: 20,
                 bottom: 18,
                 child: _VirtualJoystick(
-                  onDirectionChanged: game.setMovement,
+                  onDirectionChanged: _handleMovement,
                 ),
               ),
-            if (!_isPaused && !_isTransitioning)
+
+            if (_controlsAvailable)
               Positioned(
                 top: 16,
                 right: 20,
@@ -428,9 +521,8 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
               ),
-            if (!_isPaused &&
-                !_isTransitioning &&
-                _isNearExit)
+
+            if (_controlsAvailable && _isNearExit)
               Positioned(
                 right: 20,
                 bottom: 18,
@@ -465,8 +557,22 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
               ),
+
+            if (_controlsAvailable &&
+                _isNearDesk &&
+                !_isNearExit)
+              _buildCameraButton(),
+
             if (_isPaused)
               _buildPauseMenu(),
+
+            if (_areCamerasOpen)
+              Positioned.fill(
+                child: SecurityCamerasScreen(
+                  onClose: _closeCameras,
+                ),
+              ),
+
             if (_isTransitioning)
               Positioned.fill(
                 child: FadeTransition(
