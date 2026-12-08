@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 
 import 'animated_guard.dart';
+import 'lighting_overlay.dart';
 
 enum GameRoom {
   partyRoom,
@@ -62,6 +63,37 @@ class TheLastShiftGame extends FlameGame {
   late Sprite _hallwaySprite;
   late Sprite _securityOfficeSprite;
 
+  late final LightingOverlay _lighting = LightingOverlay(
+    roomSize: () => size,
+    guardPosition: () {
+      final character = player;
+
+      if (character == null) return null;
+
+      return Vector2(
+        character.position.x,
+        character.position.y - character.size.y * 0.45,
+      );
+    },
+  );
+
+  bool get isFlashlightOn => _lighting.flashlightOn;
+
+  bool get emergencyLightsOn =>
+      _lighting.emergencyLightsOn;
+
+  void setEmergencyLights(bool enabled) {
+    _lighting.setEmergencyLights(enabled);
+  }
+
+  void setFlashlight(bool enabled) {
+    _lighting.setFlashlight(enabled);
+  }
+
+  void toggleFlashlight() {
+    _lighting.toggleFlashlight();
+  }
+
   double movementX = 0;
   double movementY = 0;
 
@@ -106,20 +138,24 @@ class TheLastShiftGame extends FlameGame {
     switch (_currentRoom) {
       case GameRoom.partyRoom:
         return _obstacles;
+
       case GameRoom.hallway:
         return _hallwayObstacles;
+
       case GameRoom.securityOffice:
         return _officeObstacles;
     }
   }
 
   List<Rect> get obstacles => _activeObstacles
-      .map((r) => Rect.fromLTRB(
-    r.left * size.x,
-    r.top * size.y,
-    r.right * size.x,
-    r.bottom * size.y,
-  ))
+      .map(
+        (r) => Rect.fromLTRB(
+      r.left * size.x,
+      r.top * size.y,
+      r.right * size.x,
+      r.bottom * size.y,
+    ),
+  )
       .toList();
 
   @override
@@ -422,6 +458,8 @@ class TheLastShiftGame extends FlameGame {
     _syncPlayer();
 
     await add(player!);
+
+    await add(_lighting);
 
     if (showCollisionDebug) {
       await add(_CollisionDebug(this));

@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart';
 class PowerSystem extends ChangeNotifier {
   static const double maxEnergy = 100.0;
 
-  static const double baseConsumptionPerMinute = 5.0;
-  static const double cameraConsumptionPerMinute = 3.0;
+  static const double baseConsumptionPerMinute = 10.0;
+  static const double cameraConsumptionPerMinute = 12.0;
 
   double _energy = maxEnergy;
 

@@ -65,7 +65,7 @@ class _GameScreenState extends State<GameScreen>
           _isNearDesk = nearby;
         });
       },
-    );
+    )..setEmergencyLights(_powerSystem.emergencyLightsOn);
   }
 
   @override
@@ -92,6 +92,8 @@ class _GameScreenState extends State<GameScreen>
 
     game = _createGame();
 
+    _powerSystem.addListener(_syncEmergencyLights);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _setImmersiveMode(true);
@@ -100,6 +102,20 @@ class _GameScreenState extends State<GameScreen>
           _nightTimer.start();
         }
       }
+    });
+  }
+
+  void _syncEmergencyLights() {
+    game.setEmergencyLights(
+      _powerSystem.emergencyLightsOn,
+    );
+  }
+
+  void _toggleFlashlight() {
+    if (!_controlsAvailable) return;
+
+    setState(() {
+      game.toggleFlashlight();
     });
   }
 
@@ -418,6 +434,8 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.removeObserver(this);
 
     _nightTimer.removeListener(_onNightTimerChanged);
+    _powerSystem.removeListener(_syncEmergencyLights);
+
     _nightTimer.dispose();
     _powerSystem.dispose();
 
@@ -930,6 +948,32 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _buildFlashlightButton() {
+    final isOn = game.isFlashlightOn;
+
+    return Material(
+      color: isOn
+          ? const Color(0xFF514326)
+          : Colors.black.withValues(alpha: 0.50),
+      shape: const CircleBorder(),
+      child: IconButton(
+        onPressed: _toggleFlashlight,
+        tooltip: isOn
+            ? 'Desligar lanterna'
+            : 'Ligar lanterna',
+        icon: Icon(
+          isOn
+              ? Icons.flashlight_on
+              : Icons.flashlight_off,
+          color: isOn
+              ? const Color(0xFFE0B34C)
+              : Colors.white54,
+          size: 28,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCameraButton() {
     return Positioned(
       right: 20,
@@ -1028,20 +1072,29 @@ class _GameScreenState extends State<GameScreen>
               Positioned(
                 top: 16,
                 right: 20,
-                child: Material(
-                  color: Colors.black.withValues(
-                    alpha: 0.50,
-                  ),
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    onPressed: _pauseGame,
-                    tooltip: 'Pausar jogo',
-                    icon: const Icon(
-                      Icons.pause_rounded,
-                      color: Color(0xFFE0B34C),
-                      size: 28,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildFlashlightButton(),
+
+                    const SizedBox(width: 10),
+
+                    Material(
+                      color: Colors.black.withValues(
+                        alpha: 0.50,
+                      ),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        onPressed: _pauseGame,
+                        tooltip: 'Pausar jogo',
+                        icon: const Icon(
+                          Icons.pause_rounded,
+                          color: Color(0xFFE0B34C),
+                          size: 28,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
 
