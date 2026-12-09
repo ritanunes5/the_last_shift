@@ -2,6 +2,12 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 class MenuAudioService {
+  MenuAudioService({
+    this.ambienceEnabled = true,
+  });
+
+  final bool ambienceEnabled;
+
   final AudioPlayer _ambiencePlayer = AudioPlayer();
   final AudioPlayer _effectsPlayer = AudioPlayer();
 
@@ -9,7 +15,8 @@ class MenuAudioService {
   static const double clickVolume = 0.50;
   static const double startVolume = 0.65;
 
-  bool _isMuted = false;
+  static bool _isMuted = false;
+
   bool _isActive = false;
   bool _ambienceStarted = false;
   bool _isPlaying = false;
@@ -43,7 +50,7 @@ class MenuAudioService {
   }
 
   Future<void> _syncAmbience() async {
-    if (_isDisposed) return;
+    if (_isDisposed || !ambienceEnabled) return;
 
     if (!_isActive || _isMuted) {
       if (_isPlaying) {

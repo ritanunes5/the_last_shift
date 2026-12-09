@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -144,9 +145,15 @@ class _MainMenuScreenState extends State<MainMenuScreen>
       String location, {
         bool startGame = false,
       }) async {
-    if (_openingPage || !_appIsActive) return;
+    if (_openingPage ||
+        !_appIsActive ||
+        _menuRoute?.isCurrent == false) {
+      return;
+    }
 
     _openingPage = true;
+
+    Future<void>? navigation;
 
     try {
       if (startGame) {
@@ -163,13 +170,19 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
       if (!mounted || !_appIsActive) return;
 
-      await context.push<void>(location);
+      navigation = context.push<void>(location);
     } finally {
       _openingPage = false;
 
       if (mounted) {
         _restoreImmersiveMode();
       }
+    }
+
+    await navigation;
+
+    if (mounted) {
+      _restoreImmersiveMode();
     }
   }
 
