@@ -1,8 +1,6 @@
 
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -23,15 +21,11 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   static const Color _gold = Color(0xFFE0B34C);
   static const Color _cream = Color(0xFFE4D9C5);
 
-  static const MethodChannel _immersiveChannel =
-  MethodChannel('the_last_shift/immersive');
-
   late final MenuAudioService _audio;
 
   ModalRoute<dynamic>? _menuRoute;
 
   bool _openingPage = false;
-  bool _immersiveRequested = false;
   bool _appIsActive = true;
 
   @override
@@ -75,17 +69,17 @@ class _MainMenuScreenState extends State<MainMenuScreen>
       );
     }
 
-    _restoreImmersiveMode();
+    _restoreMenuAudio();
   }
 
   void _onRouteAnimationChanged(AnimationStatus status) {
     if (status == AnimationStatus.completed ||
         status == AnimationStatus.dismissed) {
-      _restoreImmersiveMode();
+      _restoreMenuAudio();
     }
   }
 
-  void _restoreImmersiveMode() {
+  void _restoreMenuAudio() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _openingPage) return;
 
@@ -95,7 +89,6 @@ class _MainMenuScreenState extends State<MainMenuScreen>
         return;
       }
 
-      unawaited(_setImmersiveMode(true));
       unawaited(_audio.startAmbience());
     });
 
@@ -110,34 +103,9 @@ class _MainMenuScreenState extends State<MainMenuScreen>
         state == AppLifecycleState.resumed;
 
     if (_appIsActive) {
-      _restoreImmersiveMode();
+      _restoreMenuAudio();
     } else {
       unawaited(_audio.suspend());
-    }
-  }
-
-  Future<void> _setImmersiveMode(bool enabled) async {
-    if (kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    _immersiveRequested = enabled;
-
-    try {
-      await _immersiveChannel.invokeMethod<void>(
-        enabled
-            ? 'enableImmersive'
-            : 'disableImmersive',
-      );
-    } on PlatformException catch (e) {
-      debugPrint(
-        'Erro no modo imersivo: ${e.message}',
-      );
-    } on MissingPluginException catch (e) {
-      debugPrint(
-        'Canal imersivo indisponível: $e',
-      );
     }
   }
 
@@ -166,23 +134,19 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
       if (!mounted || !_appIsActive) return;
 
-      await _setImmersiveMode(false);
-
-      if (!mounted || !_appIsActive) return;
-
       navigation = context.push<void>(location);
     } finally {
       _openingPage = false;
 
       if (mounted) {
-        _restoreImmersiveMode();
+        _restoreMenuAudio();
       }
     }
 
     await navigation;
 
     if (mounted) {
-      _restoreImmersiveMode();
+      _restoreMenuAudio();
     }
   }
 
@@ -195,8 +159,6 @@ class _MainMenuScreenState extends State<MainMenuScreen>
       await _audio.playClick();
       await _audio.pauseAmbience();
 
-      await _setImmersiveMode(false);
-
       if (!mounted) return;
 
       await context.read<AuthProvider>().signOut();
@@ -204,7 +166,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
       _openingPage = false;
 
       if (mounted) {
-        _restoreImmersiveMode();
+        _restoreMenuAudio();
       }
     }
   }
@@ -260,10 +222,6 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     );
 
     unawaited(_audio.dispose());
-
-    if (_immersiveRequested) {
-      unawaited(_setImmersiveMode(false));
-    }
 
     super.dispose();
   }

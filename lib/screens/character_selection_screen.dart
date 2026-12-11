@@ -1,8 +1,6 @@
 
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../services/menu_audio_service.dart';
 
@@ -21,9 +19,6 @@ class _CharacterSelectionScreenState
   static const Color _cream = Color(0xFFE4D9C5);
   static const Color _muted = Color(0xFF9C8EA3);
 
-  static const MethodChannel _immersiveChannel =
-  MethodChannel('the_last_shift/immersive');
-
   int? selectedCharacter;
 
   final MenuAudioService _audio = MenuAudioService(
@@ -31,7 +26,6 @@ class _CharacterSelectionScreenState
   );
 
   bool _openingGame = false;
-  bool _immersiveRequested = false;
 
   final List<String> characters = [
     'assets/images/characters/guarda_1.png',
@@ -51,10 +45,10 @@ class _CharacterSelectionScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    _restoreImmersiveMode();
+    _restoreSelectionAudio();
   }
 
-  void _restoreImmersiveMode() {
+  void _restoreSelectionAudio() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _openingGame) return;
 
@@ -72,7 +66,6 @@ class _CharacterSelectionScreenState
         return;
       }
 
-      unawaited(_setImmersiveMode(true));
       unawaited(_audio.setActive(true));
     });
 
@@ -84,34 +77,9 @@ class _CharacterSelectionScreenState
       AppLifecycleState state,
       ) {
     if (state == AppLifecycleState.resumed) {
-      _restoreImmersiveMode();
+      _restoreSelectionAudio();
     } else {
       unawaited(_audio.suspend());
-    }
-  }
-
-  Future<void> _setImmersiveMode(bool enabled) async {
-    if (kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    _immersiveRequested = enabled;
-
-    try {
-      await _immersiveChannel.invokeMethod<void>(
-        enabled
-            ? 'enableImmersive'
-            : 'disableImmersive',
-      );
-    } on PlatformException catch (error) {
-      debugPrint(
-        'Erro no modo imersivo: ${error.message}',
-      );
-    } on MissingPluginException catch (error) {
-      debugPrint(
-        'Canal imersivo indisponível: $error',
-      );
     }
   }
 
@@ -142,10 +110,6 @@ class _CharacterSelectionScreenState
 
       if (!mounted) return;
 
-      await _setImmersiveMode(false);
-
-      if (!mounted) return;
-
       final lifecycle =
           WidgetsBinding.instance.lifecycleState;
 
@@ -164,7 +128,7 @@ class _CharacterSelectionScreenState
           _openingGame = false;
         });
 
-        _restoreImmersiveMode();
+        _restoreSelectionAudio();
       }
     }
   }
@@ -203,7 +167,7 @@ class _CharacterSelectionScreenState
           _openingGame = false;
         });
 
-        _restoreImmersiveMode();
+        _restoreSelectionAudio();
       }
     }
   }
@@ -213,10 +177,6 @@ class _CharacterSelectionScreenState
     WidgetsBinding.instance.removeObserver(this);
 
     unawaited(_audio.dispose());
-
-    if (_immersiveRequested) {
-      unawaited(_setImmersiveMode(false));
-    }
 
     super.dispose();
   }

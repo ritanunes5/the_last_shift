@@ -1,7 +1,6 @@
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
@@ -44,9 +43,6 @@ class _GameScreenState extends State<GameScreen>
           !_isTransitioning &&
           !_areCamerasOpen &&
           !_hasWon;
-
-  static const MethodChannel _immersiveChannel =
-  MethodChannel('the_last_shift/immersive');
 
   TheLastShiftGame _createGame() {
     return TheLastShiftGame(
@@ -96,8 +92,6 @@ class _GameScreenState extends State<GameScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _setImmersiveMode(true);
-
         if (_appIsActive && !_isPaused && !_hasWon) {
           _nightTimer.start();
         }
@@ -165,23 +159,6 @@ class _GameScreenState extends State<GameScreen>
       _areCamerasOpen = false;
       _isPaused = false;
     });
-  }
-
-  Future<void> _setImmersiveMode(bool enabled) async {
-    if (kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    try {
-      await _immersiveChannel.invokeMethod<void>(
-        enabled ? 'enableImmersive' : 'disableImmersive',
-      );
-    } on PlatformException catch (e) {
-      debugPrint('Erro no modo imersivo: ${e.message}');
-    } on MissingPluginException catch (e) {
-      debugPrint('Canal imersivo indisponível: $e');
-    }
   }
 
   void _openCameras() {
@@ -443,8 +420,6 @@ class _GameScreenState extends State<GameScreen>
     game.pauseEngine();
 
     _roomFade.dispose();
-
-    _setImmersiveMode(false);
 
     super.dispose();
   }

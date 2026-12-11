@@ -13,7 +13,6 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channel = "the_last_shift/immersive"
-    private var immersiveEnabled = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,14 +24,7 @@ class MainActivity : FlutterActivity() {
 
             when (call.method) {
                 "enableImmersive" -> {
-                    immersiveEnabled = true
                     enableImmersiveMode()
-                    result.success(null)
-                }
-
-                "disableImmersive" -> {
-                    immersiveEnabled = false
-                    disableImmersiveMode()
                     result.success(null)
                 }
 
@@ -44,14 +36,26 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     private fun enableImmersiveMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+
+            val keyboardVisible =
+                window.decorView.rootWindowInsets
+                    ?.isVisible(WindowInsets.Type.ime()) == true
+
+            if (keyboardVisible) {
+                return
+            }
+
             window.insetsController?.apply {
-                hide(WindowInsets.Type.systemBars())
 
                 systemBarsBehavior =
                     WindowInsetsController
                         .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+                hide(WindowInsets.Type.systemBars())
             }
+
         } else {
+
             window.decorView.systemUiVisibility =
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
                         View.SYSTEM_UI_FLAG_FULLSCREEN or
@@ -62,22 +66,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun disableImmersiveMode() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.show(
-                WindowInsets.Type.systemBars()
-            )
-        } else {
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_VISIBLE
-        }
+    override fun onPostResume() {
+        super.onPostResume()
+
+        enableImmersiveMode()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
 
-        if (hasFocus && immersiveEnabled) {
+        if (hasFocus) {
             enableImmersiveMode()
         }
     }
