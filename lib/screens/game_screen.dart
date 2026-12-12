@@ -8,6 +8,7 @@ import '../game/the_last_shift_game.dart';
 import '../game/animatronic.dart';
 import '../game/night_timer.dart';
 import '../game/power_system.dart';
+import '../services/game_result_service.dart';
 import 'security_cameras_screen.dart';
 import 'night_task_screen.dart';
 
@@ -29,6 +30,14 @@ class _GameScreenState extends State<GameScreen>
   late final Listenable _hudUpdates;
 
   int _lastPowerSecond = 0;
+
+  // Nesta etapa a rota atual continua a jogar a Noite 1.
+  static const int _nightId = 1;
+  final GameResultService _resultService = GameResultService();
+  late String _matchId;
+  bool _resultSaving = false;
+  bool _resultSaved = false;
+  bool _resultFailed = false;
 
   bool _isPaused = false;
   bool _isNearExit = false;
@@ -143,6 +152,7 @@ class _GameScreenState extends State<GameScreen>
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    _matchId = _resultService.createMatchId();
 
     _roomFade = AnimationController(
       vsync: this,
@@ -237,6 +247,127 @@ class _GameScreenState extends State<GameScreen>
       _areCamerasOpen = false;
       _isPaused = false;
     });
+    unawaited(_saveGameResult());
+  }
+
+  // O UUID e os dados permanecem iguais em todas as tentativas de envio.
+  Future<void> _saveGameResult() async {
+    if (!mounted || !_hasEnded || _resultSaving || _resultSaved) {
+      return;
+    }
+
+    final matchId = _matchId;
+    final score = _taskScore;
+    final tasksCompleted = _completedTasks.length;
+    final survived = _hasWon;
+
+    setState(() {
+      _resultSaving = true;
+      _resultFailed = false;
+    });
+
+    try {
+      await _resultService
+          .submitGameResult(
+            matchId: matchId,
+            nightId: _nightId,
+            score: score,
+            tasksCompleted: tasksCompleted,
+            survived: survived,
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (!mounted || matchId != _matchId) return;
+      setState(() {
+        _resultSaved = true;
+        _resultSaving = false;
+      });
+    } catch (error) {
+      debugPrint('Erro ao guardar resultado: $error');
+      if (!mounted || matchId != _matchId) return;
+      setState(() {
+        _resultSaving = false;
+        _resultFailed = true;
+      });
+    }
+  }
+
+  // Evita abandonar inadvertidamente um resultado ainda não confirmado.
+  Future<bool> _canLeaveResult() async {
+    if (!_hasEnded || _resultSaved) return true;
+    if (_resultSaving) return false;
+
+    return _showConfirmation(
+      title: 'Resultado por confirmar',
+      message:
+          'O servidor ainda não confirmou o registo da partida. '
+          'Podes tentar guardar novamente antes de sair.',
+      confirmText: 'Sair sem confirmação',
+    );
+  }
+
+  Widget _buildResultSummary() {
+    final bonus = _taskBonuses.values.fold<int>(0, (sum, value) => sum + value);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.black45,
+        border: Border.all(color: const Color(0xFF554831)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'PONTUAÇÃO FINAL',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 11,
+              letterSpacing: 1.2,
+            ),
+          ),
+          Text(
+            '$_taskScore PTS',
+            style: const TextStyle(
+              color: Color(0xFFE0B34C),
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            'Tarefas: ${_completedTasks.length}/${NightTaskScreen.totalTasks}'
+            '  ·  Bónus: +$bonus',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          if (_resultSaving) ...[
+            const LinearProgressIndicator(minHeight: 3),
+            const SizedBox(height: 6),
+            const Text(
+              'A guardar resultado...',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ] else if (_resultSaved)
+            const Text(
+              'Resultado guardado no Supabase',
+              style: TextStyle(color: Color(0xFF91C99B), fontSize: 11),
+            )
+          else if (_resultFailed) ...[
+            const Text(
+              'Não foi possível confirmar o registo.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFE57373), fontSize: 11),
+            ),
+            TextButton.icon(
+              onPressed: _saveGameResult,
+              icon: const Icon(Icons.sync),
+              label: const Text('TENTAR GUARDAR NOVAMENTE'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   // O guarda usa a posição dos pés, na escala normalizada da sala.
@@ -516,6 +647,7 @@ class _GameScreenState extends State<GameScreen>
       _areCamerasOpen = false;
       _isPaused = false;
     });
+    unawaited(_saveGameResult());
 
     _jumpscareTimer?.cancel();
 
@@ -648,9 +780,10 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _restartGame() async {
-    if (_isTransitioning) return;
-
-    if (!_hasEnded) {
+    if (_isTransitioning || _resultSaving) return;
+    if (_hasEnded) {
+      if (!await _canLeaveResult()) return;
+    } else {
       final confirmed = await _showConfirmation(
         title: 'Reiniciar turno?',
         message: 'O progresso do turno atual será perdido.',
@@ -684,6 +817,10 @@ class _GameScreenState extends State<GameScreen>
       _caughtBy = null;
       _activeTask = null;
       _completedTasks.clear();
+      _matchId = _resultService.createMatchId();
+      _resultSaving = false;
+      _resultSaved = false;
+      _resultFailed = false;
       _taskTimers.clear();
       _taskBonuses.clear();
       _taskPanelMinimized = false;
@@ -752,7 +889,10 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _exitGame() async {
-    if (!_hasEnded) {
+    if (_resultSaving) return;
+    if (_hasEnded) {
+      if (!await _canLeaveResult()) return;
+    } else {
       final confirmed = await _showConfirmation(
         title: 'Sair do turno?',
         message: 'O progresso do turno atual será perdido.',
@@ -796,7 +936,7 @@ class _GameScreenState extends State<GameScreen>
   Widget _pauseMenuButton({
     required String text,
     required IconData icon,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
     required Color color,
   }) {
     return SizedBox(
@@ -1172,164 +1312,149 @@ class _GameScreenState extends State<GameScreen>
       );
     }
 
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: Container(
-              width: 350,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF17131D),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF9E3535), width: 1.5),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'THE LAST SHIFT',
-                    style: TextStyle(
-                      color: Color(0xFFB54A4A),
-                      fontSize: 12,
-                      letterSpacing: 4,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'GAME OVER',
-                    style: TextStyle(
-                      color: Color(0xFFE57373),
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Foste apanhado por ${animatronic.name.toUpperCase()}.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 14),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Hora da captura: ${_nightTimer.formattedTime}',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  _pauseMenuButton(
-                    text: 'TENTAR NOVAMENTE',
-                    icon: Icons.restart_alt_rounded,
-                    onPressed: _restartGame,
-                    color: const Color(0xFFE57373),
-                  ),
-                  const SizedBox(height: 10),
-                  _pauseMenuButton(
-                    text: 'VOLTAR AO MENU',
-                    icon: Icons.logout_rounded,
-                    onPressed: _exitGame,
-                    color: Colors.white70,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _buildEndPanel(
+      survived: false,
+      capturedBy: animatronic.name.toUpperCase(),
     );
   }
 
   Widget _buildVictoryScreen() {
+    return _buildEndPanel(survived: true);
+  }
+
+  // Painel final adaptado ao espaço disponível em modo horizontal.
+  Widget _buildEndPanel({required bool survived, String? capturedBy}) {
+    final accent = survived ? const Color(0xFFE0B34C) : const Color(0xFFE57373);
+
     return Positioned.fill(
-      child: Container(
-        color: Colors.black.withValues(alpha: 0.96),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: Container(
-              width: 350,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF17131D),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE0B34C), width: 1.5),
-              ),
-              child: Column(
+      child: ColoredBox(
+        color: Colors.black,
+        child: SafeArea(
+          minimum: const EdgeInsets.all(12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 500;
+              final panelWidth = constraints.maxWidth > 680
+                  ? 680.0
+                  : constraints.maxWidth;
+
+              final details = Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Text(
-                    'THE LAST SHIFT',
-                    style: TextStyle(
-                      color: Color(0xFFE0B34C),
-                      fontSize: 12,
-                      letterSpacing: 4,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '06:00',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 54,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'TURNO CONCLUÍDO!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFFE0B34C),
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Sobreviveste à noite.',
-                    style: TextStyle(color: Colors.white70, fontSize: 14),
-                  ),
-                  const SizedBox(height: 8),
                   Text(
-                    'Energia restante: '
-                    '${_powerSystem.percentage}%',
+                    survived ? '06:00' : 'GAME OVER',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _energyColor,
-                      fontSize: 14,
+                      color: survived ? Colors.white : accent,
+                      fontSize: survived ? 42 : 29,
                       fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                      fontFamily: survived ? 'monospace' : null,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Mas a pizzaria ainda guarda segredos...',
+                  if (survived)
+                    Text(
+                      'TURNO CONCLUÍDO!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    survived
+                        ? 'Sobreviveste à noite.'
+                        : 'Foste apanhado por $capturedBy.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                  const SizedBox(height: 20),
-                  _pauseMenuButton(
-                    text: 'JOGAR NOVAMENTE',
-                    icon: Icons.restart_alt_rounded,
-                    onPressed: _restartGame,
-                    color: const Color(0xFFE0B34C),
-                  ),
-                  const SizedBox(height: 10),
-                  _pauseMenuButton(
-                    text: 'VOLTAR AO MENU',
-                    icon: Icons.logout_rounded,
-                    onPressed: _exitGame,
-                    color: Colors.white70,
+                  const SizedBox(height: 4),
+                  Text(
+                    survived
+                        ? 'Energia restante: ${_powerSystem.percentage}%'
+                        : 'Hora da captura: ${_nightTimer.formattedTime}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: survived ? _energyColor : Colors.white54,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
-              ),
-            ),
+              );
+
+              final restartButton = _pauseMenuButton(
+                text: survived ? 'JOGAR NOVAMENTE' : 'TENTAR NOVAMENTE',
+                icon: Icons.restart_alt_rounded,
+                onPressed: _resultSaving ? null : _restartGame,
+                color: accent,
+              );
+              final menuButton = _pauseMenuButton(
+                text: 'VOLTAR AO MENU',
+                icon: Icons.logout_rounded,
+                onPressed: _resultSaving ? null : _exitGame,
+                color: Colors.white70,
+              );
+
+              return Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    width: panelWidth,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF17131D),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: accent, width: 1.5),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'THE LAST SHIFT',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            letterSpacing: 3,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (wide)
+                          Row(
+                            children: [
+                              Expanded(child: details),
+                              const SizedBox(width: 14),
+                              Expanded(child: _buildResultSummary()),
+                            ],
+                          )
+                        else ...[
+                          details,
+                          const SizedBox(height: 10),
+                          _buildResultSummary(),
+                        ],
+                        const SizedBox(height: 12),
+                        if (wide)
+                          Row(
+                            children: [
+                              Expanded(child: restartButton),
+                              const SizedBox(width: 10),
+                              Expanded(child: menuButton),
+                            ],
+                          )
+                        else ...[
+                          restartButton,
+                          const SizedBox(height: 8),
+                          menuButton,
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
