@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../game/the_last_shift_game.dart';
 
 class SecurityCamerasScreen extends StatefulWidget {
@@ -12,12 +13,10 @@ class SecurityCamerasScreen extends StatefulWidget {
   final VoidCallback onClose;
 
   @override
-  State<SecurityCamerasScreen> createState() =>
-      _SecurityCamerasScreenState();
+  State<SecurityCamerasScreen> createState() => _SecurityCamerasScreenState();
 }
 
-class _SecurityCamerasScreenState
-    extends State<SecurityCamerasScreen>
+class _SecurityCamerasScreenState extends State<SecurityCamerasScreen>
     with SingleTickerProviderStateMixin {
   static const Color cameraGreen = Color(0xFF91C99B);
 
@@ -25,15 +24,9 @@ class _SecurityCamerasScreenState
 
   int selectedCamera = 0;
 
-  final List<String> cameraNames = [
-    'SALA DE FESTAS',
-    'CORREDOR',
-  ];
+  final List<String> cameraNames = ['SALA DE FESTAS', 'CORREDOR'];
 
-  final List<GameRoom> cameraRooms = [
-    GameRoom.partyRoom,
-    GameRoom.hallway,
-  ];
+  final List<GameRoom> cameraRooms = [GameRoom.partyRoom, GameRoom.hallway];
 
   @override
   void initState() {
@@ -63,10 +56,7 @@ class _SecurityCamerasScreenState
             children: [
               Row(
                 children: [
-                  const Icon(
-                    Icons.videocam,
-                    color: cameraGreen,
-                  ),
+                  const Icon(Icons.videocam, color: cameraGreen),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -87,9 +77,7 @@ class _SecurityCamerasScreenState
                     label: const Text('FECHAR'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: cameraGreen,
-                      side: const BorderSide(
-                        color: cameraGreen,
-                      ),
+                      side: const BorderSide(color: cameraGreen),
                     ),
                   ),
                 ],
@@ -97,18 +85,14 @@ class _SecurityCamerasScreenState
               const SizedBox(height: 14),
               Expanded(
                 child: Row(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
                       child: Container(
                         clipBehavior: Clip.hardEdge,
                         decoration: BoxDecoration(
                           color: Colors.black,
-                          border: Border.all(
-                            color: cameraGreen,
-                            width: 2,
-                          ),
+                          border: Border.all(color: cameraGreen, width: 2),
                         ),
                         child: Stack(
                           fit: StackFit.expand,
@@ -119,9 +103,7 @@ class _SecurityCamerasScreenState
                                 child: CustomPaint(
                                   painter: _CameraPainter(
                                     game: widget.game,
-                                    room: cameraRooms[
-                                    selectedCamera
-                                    ],
+                                    room: cameraRooms[selectedCamera],
                                     refresh: _refresh,
                                   ),
                                   child: const SizedBox.expand(),
@@ -165,8 +147,7 @@ class _SecurityCamerasScreenState
                       width: 150,
                       child: SingleChildScrollView(
                         child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.stretch,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
                               'CAMERAS',
@@ -178,13 +159,10 @@ class _SecurityCamerasScreenState
                             ),
                             const SizedBox(height: 12),
                             ...List.generate(2, (index) {
-                              final selected =
-                                  selectedCamera == index;
+                              final selected = selectedCamera == index;
 
                               return Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: 10,
-                                ),
+                                padding: const EdgeInsets.only(bottom: 10),
                                 child: Material(
                                   color: selected
                                       ? const Color(0xFF223D29)
@@ -196,20 +174,19 @@ class _SecurityCamerasScreenState
                                       });
                                     },
                                     child: Container(
-                                      padding:
-                                      const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         border: Border.all(
                                           color: selected
                                               ? cameraGreen
                                               : cameraGreen.withValues(
-                                            alpha: 0.30,
-                                          ),
+                                                  alpha: 0.30,
+                                                ),
                                         ),
                                       ),
                                       child: Column(
                                         crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'CAM 0${index + 1}',
@@ -267,10 +244,7 @@ class _CameraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(
-      covariant _CameraPainter oldDelegate,
-      ) {
-    return oldDelegate.game != game ||
-        oldDelegate.room != room;
+  bool shouldRepaint(covariant _CameraPainter oldDelegate) {
+    return oldDelegate.game != game || oldDelegate.room != room;
   }
 }
