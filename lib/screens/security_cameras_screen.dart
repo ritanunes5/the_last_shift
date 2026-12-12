@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import '../game/the_last_shift_game.dart';
 
 class SecurityCamerasScreen extends StatefulWidget {
-  final VoidCallback onClose;
-
   const SecurityCamerasScreen({
     super.key,
+    required this.game,
     required this.onClose,
   });
+
+  final TheLastShiftGame game;
+  final VoidCallback onClose;
 
   @override
   State<SecurityCamerasScreen> createState() =>
@@ -14,7 +17,12 @@ class SecurityCamerasScreen extends StatefulWidget {
 }
 
 class _SecurityCamerasScreenState
-    extends State<SecurityCamerasScreen> {
+    extends State<SecurityCamerasScreen>
+    with SingleTickerProviderStateMixin {
+  static const Color cameraGreen = Color(0xFF91C99B);
+
+  late final AnimationController _refresh;
+
   int selectedCamera = 0;
 
   final List<String> cameraNames = [
@@ -22,20 +30,35 @@ class _SecurityCamerasScreenState
     'CORREDOR',
   ];
 
-  final List<String> cameraAssets = [
-    'assets/images/scenarios/party_room.png',
-    'assets/images/scenarios/hallway.png',
+  final List<GameRoom> cameraRooms = [
+    GameRoom.partyRoom,
+    GameRoom.hallway,
   ];
 
-  static const Color cameraGreen = Color(0xFF91C99B);
+  @override
+  void initState() {
+    super.initState();
+
+    _refresh = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 1),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF0B100D),
+    return ColoredBox(
+      color: const Color(0xFF0D120E),
       child: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(18),
           child: Column(
             children: [
               Row(
@@ -45,16 +68,19 @@ class _SecurityCamerasScreenState
                     color: cameraGreen,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'SECURITY CAMERA SYSTEM',
-                    style: TextStyle(
-                      color: cameraGreen,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                  const Expanded(
+                    child: Text(
+                      'SECURITY CAMERA SYSTEM',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: cameraGreen,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   OutlinedButton.icon(
                     onPressed: widget.onClose,
                     icon: const Icon(Icons.close),
@@ -68,13 +94,15 @@ class _SecurityCamerasScreenState
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               Expanded(
                 child: Row(
+                  crossAxisAlignment:
+                  CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      flex: 4,
                       child: Container(
+                        clipBehavior: Clip.hardEdge,
                         decoration: BoxDecoration(
                           color: Colors.black,
                           border: Border.all(
@@ -85,52 +113,45 @@ class _SecurityCamerasScreenState
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Image.asset(
-                              cameraAssets[selectedCamera],
-                              fit: BoxFit.contain,
-                              filterQuality:
-                              FilterQuality.none,
-                              color: const Color(0xFF9BAE9D),
-                              colorBlendMode:
-                              BlendMode.modulate,
-                            ),
-                            IgnorePointer(
-                              child: CustomPaint(
-                                painter: _ScanlinePainter(),
-                              ),
-                            ),
-                            Positioned(
-                              top: 10,
-                              left: 10,
-                              child: Container(
-                                color: Colors.black87,
-                                padding:
-                                const EdgeInsets.all(8),
-                                child: Text(
-                                  'CAM 0${selectedCamera + 1}',
-                                  style: const TextStyle(
-                                    color: cameraGreen,
-                                    fontFamily: 'monospace',
-                                    fontWeight:
-                                    FontWeight.bold,
+                            Center(
+                              child: AspectRatio(
+                                aspectRatio: 1648 / 928,
+                                child: CustomPaint(
+                                  painter: _CameraPainter(
+                                    game: widget.game,
+                                    room: cameraRooms[
+                                    selectedCamera
+                                    ],
+                                    refresh: _refresh,
                                   ),
+                                  child: const SizedBox.expand(),
                                 ),
                               ),
                             ),
                             Positioned(
-                              bottom: 10,
-                              left: 10,
+                              top: 16,
+                              left: 16,
+                              child: Text(
+                                'CAM 0${selectedCamera + 1}',
+                                style: const TextStyle(
+                                  color: cameraGreen,
+                                  fontSize: 16,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 16,
+                              left: 16,
                               child: Container(
                                 color: Colors.black87,
-                                padding:
-                                const EdgeInsets.all(8),
+                                padding: const EdgeInsets.all(6),
                                 child: Text(
                                   cameraNames[selectedCamera],
                                   style: const TextStyle(
                                     color: cameraGreen,
+                                    fontSize: 15,
                                     fontFamily: 'monospace',
-                                    fontWeight:
-                                    FontWeight.bold,
                                   ),
                                 ),
                               ),
@@ -140,97 +161,83 @@ class _SecurityCamerasScreenState
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      flex: 1,
-                      child: Column(
-                        crossAxisAlignment:
-                        CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'CAMERAS',
-                            style: TextStyle(
-                              color: cameraGreen,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.bold,
+                    SizedBox(
+                      width: 150,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'CAMERAS',
+                              style: TextStyle(
+                                color: cameraGreen,
+                                fontFamily: 'monospace',
+                                fontSize: 16,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          ...List.generate(
-                            cameraNames.length,
-                                (index) {
-                              final isSelected =
+                            const SizedBox(height: 12),
+                            ...List.generate(2, (index) {
+                              final selected =
                                   selectedCamera == index;
 
                               return Padding(
-                                padding:
-                                const EdgeInsets.only(
+                                padding: const EdgeInsets.only(
                                   bottom: 10,
                                 ),
-                                child: InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      selectedCamera = index;
-                                    });
-                                  },
-                                  child: Container(
-                                    padding:
-                                    const EdgeInsets.all(
-                                      10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? const Color(
-                                        0xFF253D2B,
-                                      )
-                                          : const Color(
-                                        0xFF141E17,
-                                      ),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? cameraGreen
-                                            : const Color(
-                                          0xFF405247,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment
-                                          .start,
-                                      children: [
-                                        Text(
-                                          'CAM 0${index + 1}',
-                                          style:
-                                          const TextStyle(
-                                            color: cameraGreen,
-                                            fontFamily:
-                                            'monospace',
-                                            fontWeight:
-                                            FontWeight.bold,
+                                child: Material(
+                                  color: selected
+                                      ? const Color(0xFF223D29)
+                                      : const Color(0xFF151E17),
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        selectedCamera = index;
+                                      });
+                                    },
+                                    child: Container(
+                                      padding:
+                                      const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: selected
+                                              ? cameraGreen
+                                              : cameraGreen.withValues(
+                                            alpha: 0.30,
                                           ),
                                         ),
-                                        const SizedBox(
-                                          height: 5,
-                                        ),
-                                        Text(
-                                          cameraNames[index],
-                                          style:
-                                          const TextStyle(
-                                            color:
-                                            Colors.white70,
-                                            fontSize: 10,
-                                            fontFamily:
-                                            'monospace',
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'CAM 0${index + 1}',
+                                            style: const TextStyle(
+                                              color: cameraGreen,
+                                              fontFamily: 'monospace',
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            cameraNames[index],
+                                            style: const TextStyle(
+                                              color: cameraGreen,
+                                              fontFamily: 'monospace',
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               );
-                            },
-                          ),
-                        ],
+                            }),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -244,26 +251,26 @@ class _SecurityCamerasScreenState
   }
 }
 
-class _ScanlinePainter extends CustomPainter {
+class _CameraPainter extends CustomPainter {
+  _CameraPainter({
+    required this.game,
+    required this.room,
+    required Listenable refresh,
+  }) : super(repaint: refresh);
+
+  final TheLastShiftGame game;
+  final GameRoom room;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0x22000000)
-      ..strokeWidth = 1;
-
-    for (double y = 0; y < size.height; y += 4) {
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(size.width, y),
-        paint,
-      );
-    }
+    game.renderSecurityCamera(canvas, size, room);
   }
 
   @override
   bool shouldRepaint(
-      covariant CustomPainter oldDelegate,
+      covariant _CameraPainter oldDelegate,
       ) {
-    return false;
+    return oldDelegate.game != game ||
+        oldDelegate.room != room;
   }
 }

@@ -1123,6 +1123,7 @@ class _GameScreenState extends State<GameScreen>
                   children: [
                     Expanded(
                       child: SecurityCamerasScreen(
+                        game: game,
                         onClose: _closeCameras,
                       ),
                     ),
