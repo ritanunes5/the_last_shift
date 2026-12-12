@@ -1,5 +1,5 @@
-
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -12,8 +12,7 @@ class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
 
   @override
-  State<MainMenuScreen> createState() =>
-      _MainMenuScreenState();
+  State<MainMenuScreen> createState() => _MainMenuScreenState();
 }
 
 class _MainMenuScreenState extends State<MainMenuScreen>
@@ -36,11 +35,10 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
     _audio = MenuAudioService();
 
-    final lifecycleState =
-        WidgetsBinding.instance.lifecycleState;
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
 
-    _appIsActive = lifecycleState == null ||
-        lifecycleState == AppLifecycleState.resumed;
+    _appIsActive =
+        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
   }
 
   @override
@@ -50,9 +48,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     final route = ModalRoute.of(context);
 
     if (!identical(route, _menuRoute)) {
-      _menuRoute?.animation?.removeStatusListener(
-        _onRouteAnimationChanged,
-      );
+      _menuRoute?.animation?.removeStatusListener(_onRouteAnimationChanged);
 
       _menuRoute?.secondaryAnimation?.removeStatusListener(
         _onRouteAnimationChanged,
@@ -60,9 +56,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
       _menuRoute = route;
 
-      _menuRoute?.animation?.addStatusListener(
-        _onRouteAnimationChanged,
-      );
+      _menuRoute?.animation?.addStatusListener(_onRouteAnimationChanged);
 
       _menuRoute?.secondaryAnimation?.addStatusListener(
         _onRouteAnimationChanged,
@@ -83,8 +77,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _openingPage) return;
 
-      if (!_appIsActive ||
-          _menuRoute?.isCurrent == false) {
+      if (!_appIsActive || _menuRoute?.isCurrent == false) {
         unawaited(_audio.suspend());
         return;
       }
@@ -96,11 +89,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   }
 
   @override
-  void didChangeAppLifecycleState(
-      AppLifecycleState state,
-      ) {
-    _appIsActive =
-        state == AppLifecycleState.resumed;
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appIsActive = state == AppLifecycleState.resumed;
 
     if (_appIsActive) {
       _restoreMenuAudio();
@@ -109,13 +99,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     }
   }
 
-  Future<void> _openPage(
-      String location, {
-        bool startGame = false,
-      }) async {
-    if (_openingPage ||
-        !_appIsActive ||
-        _menuRoute?.isCurrent == false) {
+  Future<void> _openPage(String location, {bool startGame = false}) async {
+    if (_openingPage || !_appIsActive || _menuRoute?.isCurrent == false) {
       return;
     }
 
@@ -191,16 +176,10 @@ class _MainMenuScreenState extends State<MainMenuScreen>
           shape: const CircleBorder(),
           child: IconButton(
             onPressed: _toggleSound,
-            tooltip: muted
-                ? 'Ativar som'
-                : 'Silenciar som',
+            tooltip: muted ? 'Ativar som' : 'Silenciar som',
             icon: Icon(
-              muted
-                  ? Icons.volume_off_rounded
-                  : Icons.volume_up_rounded,
-              color: muted
-                  ? Colors.white54
-                  : _gold,
+              muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              color: muted ? Colors.white54 : _gold,
               size: 25,
             ),
           ),
@@ -213,9 +192,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
 
-    _menuRoute?.animation?.removeStatusListener(
-      _onRouteAnimationChanged,
-    );
+    _menuRoute?.animation?.removeStatusListener(_onRouteAnimationChanged);
 
     _menuRoute?.secondaryAnimation?.removeStatusListener(
       _onRouteAnimationChanged,
@@ -254,12 +231,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                   Color(0x1009070D),
                   Colors.transparent,
                 ],
-                stops: [
-                  0.0,
-                  0.30,
-                  0.55,
-                  1.0,
-                ],
+                stops: [0.0, 0.30, 0.55, 1.0],
               ),
             ),
           ),
@@ -278,31 +250,24 @@ class _MainMenuScreenState extends State<MainMenuScreen>
             ),
           ),
 
-          const Positioned.fill(
-            child: MenuAtmosphere(),
-          ),
+          const Positioned.fill(child: MenuAtmosphere()),
 
           const Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _ScanlinePainter(),
-              ),
+              child: CustomPaint(painter: _ScanlinePainter()),
             ),
           ),
 
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final compact =
-                    constraints.maxHeight < 450;
+                final compact = constraints.maxHeight < 450;
 
-                final horizontalPadding =
-                constraints.maxWidth < 500
+                final horizontalPadding = constraints.maxWidth < 500
                     ? 20.0
                     : 32.0;
 
-                final verticalPadding =
-                compact ? 12.0 : 24.0;
+                final verticalPadding = compact ? 12.0 : 24.0;
 
                 return Padding(
                   padding: EdgeInsets.symmetric(
@@ -318,15 +283,12 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                         width: 250,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'O TURNO DA NOITE COMEÇOU',
                               style: TextStyle(
-                                color: const Color(
-                                  0xFF9C8EA3,
-                                ),
+                                color: const Color(0xFF9C8EA3),
                                 fontSize: compact ? 9 : 11,
                                 fontFamily: 'monospace',
                                 letterSpacing: 2,
@@ -343,8 +305,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                 'THE LAST',
                                 style: TextStyle(
                                   color: _cream,
-                                  fontSize:
-                                  compact ? 37 : 48,
+                                  fontSize: compact ? 37 : 48,
                                   fontFamily: 'monospace',
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 2,
@@ -367,8 +328,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                 'SHIFT',
                                 style: TextStyle(
                                   color: _gold,
-                                  fontSize:
-                                  compact ? 48 : 64,
+                                  fontSize: compact ? 48 : 64,
                                   fontFamily: 'monospace',
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 8,
@@ -401,9 +361,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                               ),
                             ),
 
-                            SizedBox(
-                              height: compact ? 8 : 14,
-                            ),
+                            SizedBox(height: compact ? 8 : 14),
 
                             Container(
                               height: 1,
@@ -417,50 +375,37 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                               ),
                             ),
 
-                            SizedBox(
-                              height: compact ? 8 : 14,
-                            ),
+                            SizedBox(height: compact ? 8 : 14),
 
                             _MenuButton(
                               label: 'JOGAR',
                               icon: Icons.play_arrow_rounded,
                               primary: true,
                               compact: compact,
-                              onTap: () => _openPage(
-                                '/select-character',
-                                startGame: true,
-                              ),
+                              onTap: () =>
+                                  _openPage('/select-night', startGame: true),
                             ),
 
                             _MenuButton(
                               label: 'PERFIL',
-                              icon:
-                              Icons.person_outline_rounded,
+                              icon: Icons.person_outline_rounded,
                               compact: compact,
-                              onTap: () => _openPage(
-                                '/profile',
-                              ),
+                              onTap: () => _openPage('/profile'),
                             ),
 
                             _MenuButton(
                               label: 'RANKING',
-                              icon:
-                              Icons.emoji_events_outlined,
+                              icon: Icons.emoji_events_outlined,
                               compact: compact,
-                              onTap: () => _openPage(
-                                '/ranking',
-                              ),
+                              onTap: () => _openPage('/ranking'),
                             ),
 
                             if (auth.isAdmin)
                               _MenuButton(
                                 label: 'ADMINISTRAÇÃO',
-                                icon: Icons
-                                    .admin_panel_settings_outlined,
+                                icon: Icons.admin_panel_settings_outlined,
                                 compact: compact,
-                                onTap: () => _openPage(
-                                  '/admin',
-                                ),
+                                onTap: () => _openPage('/admin'),
                               ),
 
                             _MenuButton(
@@ -471,9 +416,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                               onTap: _signOut,
                             ),
 
-                            SizedBox(
-                              height: compact ? 5 : 10,
-                            ),
+                            SizedBox(height: compact ? 5 : 10),
 
                             Text(
                               'SOBREVIVE ATÉ ÀS 06:00',
@@ -535,9 +478,7 @@ class _MenuButton extends StatelessWidget {
         : const Color(0xFF514657);
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: compact ? 4 : 7,
-      ),
+      padding: EdgeInsets.only(bottom: compact ? 4 : 7),
       child: SizedBox(
         width: double.infinity,
         height: compact ? 34 : 43,
@@ -548,26 +489,17 @@ class _MenuButton extends StatelessWidget {
             backgroundColor: primary
                 ? const Color(0x242E2110)
                 : const Color(0xC0131017),
-            side: BorderSide(
-              color: borderColor,
-              width: primary ? 1.5 : 1,
-            ),
+            side: BorderSide(color: borderColor, width: primary ? 1.5 : 1),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(3),
             ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             minimumSize: Size.zero,
-            tapTargetSize:
-            MaterialTapTargetSize.shrinkWrap,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: compact ? 18 : 21,
-              ),
+              Icon(icon, size: compact ? 18 : 21),
 
               const SizedBox(width: 10),
 
@@ -585,11 +517,7 @@ class _MenuButton extends StatelessWidget {
                 ),
               ),
 
-              if (primary)
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                ),
+              if (primary) const Icon(Icons.chevron_right_rounded, size: 20),
             ],
           ),
         ),
@@ -608,18 +536,12 @@ class _ScanlinePainter extends CustomPainter {
       ..strokeWidth = 1;
 
     for (double y = 0; y < size.height; y += 4) {
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(size.width, y),
-        paint,
-      );
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
   }
 
   @override
-  bool shouldRepaint(
-      covariant _ScanlinePainter oldDelegate,
-      ) {
+  bool shouldRepaint(covariant _ScanlinePainter oldDelegate) {
     return false;
   }
 }

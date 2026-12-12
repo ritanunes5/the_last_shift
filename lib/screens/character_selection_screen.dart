@@ -1,19 +1,22 @@
-
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../services/menu_audio_service.dart';
+import '../models/night.dart';
 
 class CharacterSelectionScreen extends StatefulWidget {
-  const CharacterSelectionScreen({super.key});
+  final Night night;
+
+  const CharacterSelectionScreen({super.key, required this.night});
 
   @override
   State<CharacterSelectionScreen> createState() =>
       _CharacterSelectionScreenState();
 }
 
-class _CharacterSelectionScreenState
-    extends State<CharacterSelectionScreen>
+class _CharacterSelectionScreenState extends State<CharacterSelectionScreen>
     with WidgetsBindingObserver {
   static const Color _gold = Color(0xFFE0B34C);
   static const Color _cream = Color(0xFFE4D9C5);
@@ -21,9 +24,7 @@ class _CharacterSelectionScreenState
 
   int? selectedCharacter;
 
-  final MenuAudioService _audio = MenuAudioService(
-    ambienceEnabled: false,
-  );
+  final MenuAudioService _audio = MenuAudioService(ambienceEnabled: false);
 
   bool _openingGame = false;
 
@@ -57,11 +58,9 @@ class _CharacterSelectionScreenState
         return;
       }
 
-      final lifecycle =
-          WidgetsBinding.instance.lifecycleState;
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
 
-      if (lifecycle != null &&
-          lifecycle != AppLifecycleState.resumed) {
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
         unawaited(_audio.suspend());
         return;
       }
@@ -73,9 +72,7 @@ class _CharacterSelectionScreenState
   }
 
   @override
-  void didChangeAppLifecycleState(
-      AppLifecycleState state,
-      ) {
+  void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _restoreSelectionAudio();
     } else {
@@ -110,17 +107,19 @@ class _CharacterSelectionScreenState
 
       if (!mounted) return;
 
-      final lifecycle =
-          WidgetsBinding.instance.lifecycleState;
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
 
-      if (lifecycle != null &&
-          lifecycle != AppLifecycleState.resumed) {
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
         return;
       }
 
       await context.push<void>(
         '/game',
-        extra: characters[index],
+        extra: <String, dynamic>{
+          'characterAsset': characters[index],
+          'nightId': widget.night.id,
+          'nightNumber': widget.night.number,
+        },
       );
     } finally {
       if (mounted) {
@@ -144,15 +143,12 @@ class _CharacterSelectionScreenState
       if (!_audio.isMuted) {
         await _audio.playClick();
 
-        await Future<void>.delayed(
-          const Duration(milliseconds: 200),
-        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
       }
 
       await _audio.suspend();
 
-      if (!mounted ||
-          ModalRoute.of(context)?.isCurrent == false) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
         return;
       }
 
@@ -188,13 +184,9 @@ class _CharacterSelectionScreenState
           width: 44,
           height: 44,
           child: IconButton(
-            onPressed:
-            _openingGame ? null : _returnToMenu,
+            onPressed: _openingGame ? null : _returnToMenu,
             tooltip: 'Regressar ao menu',
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              color: _gold,
-            ),
+            icon: const Icon(Icons.arrow_back_rounded, color: _gold),
           ),
         ),
 
@@ -203,7 +195,7 @@ class _CharacterSelectionScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'FUNCIONÁRIOS · TURNO NOTURNO',
+                'NOITE ${widget.night.number} · ${widget.night.difficulty.toUpperCase()}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: _muted,
@@ -274,14 +266,10 @@ class _CharacterSelectionScreenState
     );
   }
 
-  Widget _buildCharacterCard(
-      int index,
-      bool compact,
-      ) {
+  Widget _buildCharacterCard(int index, bool compact) {
     final isSelected = selectedCharacter == index;
 
-    final animationDuration =
-    MediaQuery.disableAnimationsOf(context)
+    final animationDuration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
 
@@ -296,22 +284,14 @@ class _CharacterSelectionScreenState
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: isSelected
-                ? const [
-              Color(0xFF393020),
-              Color(0xFF17131B),
-            ]
-                : const [
-              Color(0xEE241D2A),
-              Color(0xF5100D15),
-            ],
+                ? const [Color(0xFF393020), Color(0xFF17131B)]
+                : const [Color(0xEE241D2A), Color(0xF5100D15)],
           ),
 
           borderRadius: BorderRadius.circular(4),
 
           border: Border.all(
-            color: isSelected
-                ? _gold
-                : const Color(0xFF514657),
+            color: isSelected ? _gold : const Color(0xFF514657),
             width: 2,
           ),
 
@@ -330,14 +310,10 @@ class _CharacterSelectionScreenState
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: _openingGame
-                ? null
-                : () => _selectCharacter(index),
+            onTap: _openingGame ? null : () => _selectCharacter(index),
 
             child: Padding(
-              padding: EdgeInsets.all(
-                compact ? 6 : 12,
-              ),
+              padding: EdgeInsets.all(compact ? 6 : 12),
 
               child: Column(
                 children: [
@@ -347,12 +323,9 @@ class _CharacterSelectionScreenState
                         child: Text(
                           'ID-00${index + 1}',
                           maxLines: 1,
-                          overflow:
-                          TextOverflow.ellipsis,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isSelected
-                                ? _gold
-                                : _muted,
+                            color: isSelected ? _gold : _muted,
                             fontSize: compact ? 9 : 11,
                             fontFamily: 'monospace',
                             letterSpacing: 1,
@@ -361,13 +334,9 @@ class _CharacterSelectionScreenState
                       ),
 
                       Icon(
-                        isSelected
-                            ? Icons.check_circle
-                            : Icons.circle_outlined,
+                        isSelected ? Icons.check_circle : Icons.circle_outlined,
                         size: compact ? 15 : 19,
-                        color: isSelected
-                            ? _gold
-                            : Colors.white24,
+                        color: isSelected ? _gold : Colors.white24,
                       ),
                     ],
                   ),
@@ -386,12 +355,8 @@ class _CharacterSelectionScreenState
                               radius: 0.75,
                               colors: [
                                 isSelected
-                                    ? const Color(
-                                  0x35E0B34C,
-                                )
-                                    : const Color(
-                                  0x205B4868,
-                                ),
+                                    ? const Color(0x35E0B34C)
+                                    : const Color(0x205B4868),
                                 Colors.transparent,
                               ],
                             ),
@@ -399,19 +364,15 @@ class _CharacterSelectionScreenState
                         ),
 
                         Padding(
-                          padding: EdgeInsets.all(
-                            compact ? 3 : 8,
-                          ),
+                          padding: EdgeInsets.all(compact ? 3 : 8),
                           child: AnimatedScale(
-                            scale:
-                            isSelected ? 1.04 : 1.0,
+                            scale: isSelected ? 1.04 : 1.0,
                             duration: animationDuration,
                             curve: Curves.easeOut,
                             child: Image.asset(
                               characters[index],
                               fit: BoxFit.contain,
-                              filterQuality:
-                              FilterQuality.none,
+                              filterQuality: FilterQuality.none,
                             ),
                           ),
                         ),
@@ -439,13 +400,9 @@ class _CharacterSelectionScreenState
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      isSelected
-                          ? 'SELECIONADO'
-                          : 'DISPONÍVEL',
+                      isSelected ? 'SELECIONADO' : 'DISPONÍVEL',
                       style: TextStyle(
-                        color: isSelected
-                            ? _gold
-                            : _muted,
+                        color: isSelected ? _gold : _muted,
                         fontSize: compact ? 8 : 10,
                         fontFamily: 'monospace',
                         letterSpacing: 1,
@@ -461,57 +418,31 @@ class _CharacterSelectionScreenState
     );
   }
 
-  Widget _buildCharacterRow(
-      List<int> indices,
-      bool compact,
-      ) {
+  Widget _buildCharacterRow(List<int> indices, bool compact) {
     return Row(
-      crossAxisAlignment:
-      CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < indices.length; i++) ...[
-          if (i > 0)
-            SizedBox(width: compact ? 8 : 14),
+          if (i > 0) SizedBox(width: compact ? 8 : 14),
 
-          Expanded(
-            child: _buildCharacterCard(
-              indices[i],
-              compact,
-            ),
-          ),
+          Expanded(child: _buildCharacterCard(indices[i], compact)),
         ],
       ],
     );
   }
 
-  Widget _buildCharacters(
-      bool compact,
-      bool landscape,
-      ) {
+  Widget _buildCharacters(bool compact, bool landscape) {
     if (landscape) {
-      return _buildCharacterRow(
-        [0, 1, 2, 3],
-        compact,
-      );
+      return _buildCharacterRow([0, 1, 2, 3], compact);
     }
 
     return Column(
       children: [
-        Expanded(
-          child: _buildCharacterRow(
-            [0, 1],
-            compact,
-          ),
-        ),
+        Expanded(child: _buildCharacterRow([0, 1], compact)),
 
         SizedBox(height: compact ? 8 : 14),
 
-        Expanded(
-          child: _buildCharacterRow(
-            [2, 3],
-            compact,
-          ),
-        ),
+        Expanded(child: _buildCharacterRow([2, 3], compact)),
       ],
     );
   }
@@ -523,8 +454,7 @@ class _CharacterSelectionScreenState
       children: [
         Expanded(
           child: Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
@@ -548,9 +478,7 @@ class _CharacterSelectionScreenState
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: hasSelection
-                      ? _gold
-                      : Colors.white38,
+                  color: hasSelection ? _gold : Colors.white38,
                   fontSize: compact ? 11 : 15,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
@@ -566,25 +494,19 @@ class _CharacterSelectionScreenState
           width: compact ? 170 : 220,
           height: compact ? 40 : 48,
           child: OutlinedButton(
-            onPressed:
-            hasSelection && !_openingGame
-                ? _startGame
-                : null,
+            onPressed: hasSelection && !_openingGame ? _startGame : null,
 
             style: OutlinedButton.styleFrom(
               foregroundColor: _gold,
 
-              disabledForegroundColor:
-              Colors.white24,
+              disabledForegroundColor: Colors.white24,
 
               backgroundColor: hasSelection
                   ? const Color(0x403D2B13)
                   : const Color(0xFF17131B),
 
               side: BorderSide(
-                color: hasSelection
-                    ? _gold
-                    : const Color(0xFF514657),
+                color: hasSelection ? _gold : const Color(0xFF514657),
                 width: 1.5,
               ),
 
@@ -594,12 +516,9 @@ class _CharacterSelectionScreenState
 
               minimumSize: Size.zero,
 
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
 
-              tapTargetSize:
-              MaterialTapTargetSize.shrinkWrap,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
 
             child: FittedBox(
@@ -607,10 +526,7 @@ class _CharacterSelectionScreenState
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.play_arrow_rounded,
-                    size: compact ? 21 : 25,
-                  ),
+                  Icon(Icons.play_arrow_rounded, size: compact ? 21 : 25),
 
                   const SizedBox(width: 7),
 
@@ -663,9 +579,7 @@ class _CharacterSelectionScreenState
 
           const Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _SelectionScanlinePainter(),
-              ),
+              child: CustomPaint(painter: _SelectionScanlinePainter()),
             ),
           ),
 
@@ -673,12 +587,9 @@ class _CharacterSelectionScreenState
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final compact =
-                    constraints.maxHeight < 450 ||
-                        constraints.maxWidth < 500;
+                    constraints.maxHeight < 450 || constraints.maxWidth < 500;
 
-                final landscape =
-                    constraints.maxWidth >=
-                        constraints.maxHeight;
+                final landscape = constraints.maxWidth >= constraints.maxHeight;
 
                 return Padding(
                   padding: EdgeInsets.symmetric(
@@ -690,32 +601,19 @@ class _CharacterSelectionScreenState
                     children: [
                       _buildHeader(compact),
 
-                      SizedBox(
-                        height: compact ? 8 : 14,
-                      ),
+                      SizedBox(height: compact ? 8 : 14),
 
                       _buildDivider(),
 
-                      SizedBox(
-                        height: compact ? 10 : 18,
-                      ),
+                      SizedBox(height: compact ? 10 : 18),
 
-                      Expanded(
-                        child: _buildCharacters(
-                          compact,
-                          landscape,
-                        ),
-                      ),
+                      Expanded(child: _buildCharacters(compact, landscape)),
 
-                      SizedBox(
-                        height: compact ? 10 : 18,
-                      ),
+                      SizedBox(height: compact ? 10 : 18),
 
                       _buildDivider(),
 
-                      SizedBox(
-                        height: compact ? 8 : 14,
-                      ),
+                      SizedBox(height: compact ? 8 : 14),
 
                       _buildFooter(compact),
                     ],
@@ -730,8 +628,7 @@ class _CharacterSelectionScreenState
   }
 }
 
-class _SelectionScanlinePainter
-    extends CustomPainter {
+class _SelectionScanlinePainter extends CustomPainter {
   const _SelectionScanlinePainter();
 
   @override
@@ -741,18 +638,12 @@ class _SelectionScanlinePainter
       ..strokeWidth = 1;
 
     for (double y = 0; y < size.height; y += 4) {
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(size.width, y),
-        paint,
-      );
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
   }
 
   @override
-  bool shouldRepaint(
-      covariant _SelectionScanlinePainter oldDelegate,
-      ) {
+  bool shouldRepaint(covariant _SelectionScanlinePainter oldDelegate) {
     return false;
   }
 }

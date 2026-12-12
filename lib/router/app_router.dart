@@ -1,6 +1,6 @@
-
 import 'package:go_router/go_router.dart';
 
+import '../models/night.dart';
 import '../providers/auth_provider.dart';
 import '../screens/admin_dashboard_screen.dart';
 import '../screens/admin_users_screen.dart';
@@ -11,16 +11,12 @@ import '../screens/main_menu_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/night_selection_screen.dart';
 import '../screens/character_selection_screen.dart';
 import '../screens/game_screen.dart';
 
 GoRouter createRouter(AuthProvider auth) {
-  const publicRoutes = [
-    '/login',
-    '/register',
-    '/forgot',
-    '/reset-password',
-  ];
+  const publicRoutes = ['/login', '/register', '/forgot', '/reset-password'];
 
   return GoRouter(
     initialLocation: '/login',
@@ -46,53 +42,64 @@ GoRouter createRouter(AuthProvider auth) {
       if (loggedIn && goingToPublic) return '/menu';
 
       final isAdminRoute = location.startsWith('/admin');
-      if (loggedIn && isAdminRoute && !auth.isAdmin) return '/menu';
+
+      if (loggedIn && isAdminRoute && !auth.isAdmin) {
+        return '/menu';
+      }
 
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (_, _) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/register',
-        builder: (_, _) => const RegisterScreen(),
-      ),
-      GoRoute(
-        path: '/forgot',
-        builder: (_, _) => const ForgotPasswordScreen(),
-      ),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(path: '/forgot', builder: (_, _) => const ForgotPasswordScreen()),
       GoRoute(
         path: '/reset-password',
         builder: (_, _) => const ResetPasswordScreen(),
       ),
+      GoRoute(path: '/menu', builder: (_, _) => const MainMenuScreen()),
       GoRoute(
-        path: '/menu',
-        builder: (_, _) => const MainMenuScreen(),
+        path: '/select-night',
+        builder: (_, _) => const NightSelectionScreen(),
       ),
       GoRoute(
         path: '/select-character',
-        builder: (_, _) => const CharacterSelectionScreen(),
+        redirect: (_, state) {
+          if (state.extra is! Night) {
+            return '/select-night';
+          }
+          return null;
+        },
+        builder: (_, state) =>
+            CharacterSelectionScreen(night: state.extra as Night),
       ),
       GoRoute(
         path: '/game',
-        builder: (_, state) => GameScreen(
-          characterAsset: state.extra as String,
-        ),
+        redirect: (_, state) {
+          final data = state.extra;
+
+          if (data is! Map<String, dynamic> ||
+              data['characterAsset'] is! String ||
+              data['nightId'] is! int ||
+              data['nightNumber'] is! int) {
+            return '/select-night';
+          }
+
+          return null;
+        },
+        builder: (_, state) {
+          final data = state.extra as Map<String, dynamic>;
+
+          return GameScreen(
+            characterAsset: data['characterAsset'] as String,
+            nightId: data['nightId'] as int,
+            nightNumber: data['nightNumber'] as int,
+          );
+        },
       ),
-      GoRoute(
-        path: '/profile',
-        builder: (_, _) => const ProfileScreen(),
-      ),
-      GoRoute(
-        path: '/ranking',
-        builder: (_, _) => const LeaderboardScreen(),
-      ),
-      GoRoute(
-        path: '/admin',
-        builder: (_, _) => const AdminDashboardScreen(),
-      ),
+      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+      GoRoute(path: '/ranking', builder: (_, _) => const LeaderboardScreen()),
+      GoRoute(path: '/admin', builder: (_, _) => const AdminDashboardScreen()),
       GoRoute(
         path: '/admin/users',
         builder: (_, _) => const AdminUsersScreen(),

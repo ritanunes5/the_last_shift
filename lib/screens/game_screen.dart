@@ -14,8 +14,15 @@ import 'night_task_screen.dart';
 
 class GameScreen extends StatefulWidget {
   final String characterAsset;
+  final int nightId;
+  final int nightNumber;
 
-  const GameScreen({super.key, required this.characterAsset});
+  const GameScreen({
+    super.key,
+    required this.characterAsset,
+    this.nightId = 1,
+    this.nightNumber = 1,
+  });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -31,8 +38,6 @@ class _GameScreenState extends State<GameScreen>
 
   int _lastPowerSecond = 0;
 
-  // Nesta etapa a rota atual continua a jogar a Noite 1.
-  static const int _nightId = 1;
   final GameResultService _resultService = GameResultService();
   late String _matchId;
   bool _resultSaving = false;
@@ -270,7 +275,7 @@ class _GameScreenState extends State<GameScreen>
       await _resultService
           .submitGameResult(
             matchId: matchId,
-            nightId: _nightId,
+            nightId: widget.nightId,
             score: score,
             tasksCompleted: tasksCompleted,
             survived: survived,
@@ -1056,7 +1061,7 @@ class _GameScreenState extends State<GameScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'NOITE 1',
+            'NOITE ${widget.nightNumber}',
             style: TextStyle(
               color: clockColor,
               fontSize: 10,
@@ -1215,9 +1220,9 @@ class _GameScreenState extends State<GameScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'NOITE 1',
-                  style: TextStyle(
+                Text(
+                  'NOITE ${widget.nightNumber}',
+                  style: const TextStyle(
                     color: Color(0xFF91C99B),
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
