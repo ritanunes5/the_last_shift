@@ -1,10 +1,8 @@
-
 import 'dart:math' as math;
 import 'dart:ui';
-
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
-
+import 'animatronic.dart';
 import 'animated_guard.dart';
 import 'lighting_overlay.dart';
 
@@ -58,6 +56,8 @@ class TheLastShiftGame extends FlameGame {
 
   SpriteComponent? background;
   AnimatedGuard? player;
+
+  final List<Animatronic> _animatronics = [];
 
   late Sprite _partyRoomSprite;
   late Sprite _hallwaySprite;
@@ -185,6 +185,96 @@ class TheLastShiftGame extends FlameGame {
 
     background!.paint.filterQuality = FilterQuality.none;
     await add(background!);
+
+    _addForeground(backgroundSprite, 0.700, const [
+      [
+        Offset(808, 387),
+        Offset(809, 375),
+        Offset(818, 361),
+        Offset(831, 353),
+        Offset(846, 350),
+        Offset(859, 356),
+        Offset(870, 368),
+        Offset(871, 386),
+        Offset(865, 402),
+        Offset(855, 416),
+        Offset(842, 426),
+        Offset(829, 422),
+        Offset(818, 410),
+      ],
+      [
+        Offset(770, 423),
+        Offset(775, 410),
+        Offset(787, 401),
+        Offset(802, 400),
+        Offset(814, 407),
+        Offset(825, 421),
+        Offset(831, 440),
+        Offset(827, 457),
+        Offset(818, 469),
+        Offset(804, 476),
+        Offset(790, 468),
+        Offset(779, 455),
+        Offset(771, 440),
+      ],
+      [
+        Offset(834, 433),
+        Offset(842, 417),
+        Offset(855, 409),
+        Offset(871, 407),
+        Offset(889, 416),
+        Offset(900, 433),
+        Offset(900, 453),
+        Offset(892, 470),
+        Offset(878, 485),
+        Offset(862, 491),
+        Offset(846, 484),
+        Offset(836, 467),
+        Offset(832, 447),
+      ],
+      [
+        Offset(267, 341),
+        Offset(270, 324),
+        Offset(283, 309),
+        Offset(299, 302),
+        Offset(314, 308),
+        Offset(327, 320),
+        Offset(331, 337),
+        Offset(328, 353),
+        Offset(317, 374),
+        Offset(303, 380),
+        Offset(288, 372),
+        Offset(274, 358),
+      ],
+      [
+        Offset(229, 359),
+        Offset(236, 344),
+        Offset(249, 333),
+        Offset(265, 333),
+        Offset(278, 345),
+        Offset(286, 365),
+        Offset(285, 384),
+        Offset(275, 402),
+        Offset(263, 410),
+        Offset(249, 405),
+        Offset(237, 390),
+        Offset(229, 373),
+      ],
+      [
+        Offset(294, 386),
+        Offset(302, 370),
+        Offset(317, 364),
+        Offset(331, 368),
+        Offset(343, 380),
+        Offset(351, 396),
+        Offset(348, 413),
+        Offset(339, 427),
+        Offset(323, 441),
+        Offset(310, 438),
+        Offset(300, 424),
+        Offset(294, 406),
+      ],
+    ]);
 
     _addForeground(backgroundSprite, 0.900, const [
       [
@@ -459,10 +549,80 @@ class TheLastShiftGame extends FlameGame {
 
     await add(player!);
 
+    await _loadAnimatronics();
+
     await add(_lighting);
 
     if (showCollisionDebug) {
       await add(_CollisionDebug(this));
+    }
+  }
+
+  Future<void> _loadAnimatronics() async {
+    const types = [
+      AnimatronicType.chica,
+      AnimatronicType.bonnie,
+      AnimatronicType.freddy,
+      AnimatronicType.foxy,
+    ];
+
+    for (final type in types) {
+      final idleSprite = await loadSprite(
+        'animatronics/${type.name}.png',
+      );
+
+      final walkingSheet = await images.load(
+        'animatronics/${type.name}_walking.png',
+      );
+
+      final animatronic = Animatronic(
+        type: type,
+        idleSprite: idleSprite,
+        walkSheet: walkingSheet,
+      );
+
+      animatronic.paint.colorFilter = const ColorFilter.mode(
+        Color(0xFFC1B2CE),
+        BlendMode.modulate,
+      );
+
+      _animatronics.add(animatronic);
+
+      await add(animatronic);
+    }
+
+    _syncAnimatronics();
+  }
+
+  void _syncAnimatronics() {
+    if (size.x <= 0 || size.y <= 0) return;
+
+    const stagePositions = [
+      0.575,
+      0.650,
+      0.725,
+      0.805,
+    ];
+
+    for (var i = 0; i < _animatronics.length; i++) {
+      final animatronic = _animatronics[i];
+
+      final height = size.y * 0.25;
+
+      animatronic.size.setValues(
+        height * 0.85,
+        height,
+      );
+
+      animatronic.position.setValues(
+        size.x * stagePositions[i],
+        size.y * 0.58,
+      );
+
+      animatronic.priority = 5800;
+
+      animatronic.drawInRoom =
+          _currentRoom == GameRoom.partyRoom;
     }
   }
 
@@ -613,6 +773,7 @@ class TheLastShiftGame extends FlameGame {
     background!.size = size.clone();
 
     _syncPlayer();
+    _syncAnimatronics();
     _updateExitProximity();
     _updateDeskProximity();
 
@@ -806,6 +967,7 @@ class TheLastShiftGame extends FlameGame {
     }
 
     _syncPlayer();
+    _syncAnimatronics();
   }
 }
 
