@@ -1,9 +1,11 @@
+import 'dart:async';
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../game/the_last_shift_game.dart';
+import '../game/animatronic.dart';
 import '../game/night_timer.dart';
 import '../game/power_system.dart';
 import 'security_cameras_screen.dart';
@@ -36,17 +38,23 @@ class _GameScreenState extends State<GameScreen>
   bool _isNearDesk = false;
   bool _areCamerasOpen = false;
   bool _hasWon = false;
+  AnimatronicType? _caughtBy;
+  bool _showJumpscare = false;
+  Timer? _jumpscareTimer;
+
+  bool get _hasEnded => _hasWon || _caughtBy != null;
   bool _appIsActive = true;
 
   bool get _controlsAvailable =>
       !_isPaused &&
           !_isTransitioning &&
           !_areCamerasOpen &&
-          !_hasWon;
+          !_hasEnded;
 
   TheLastShiftGame _createGame() {
     return TheLastShiftGame(
       characterAsset: widget.characterAsset,
+      onPlayerCaught: _handlePlayerCaught,
       onExitProximityChanged: (nearby) {
         if (!mounted || _isNearExit == nearby) return;
 
@@ -92,7 +100,7 @@ class _GameScreenState extends State<GameScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        if (_appIsActive && !_isPaused && !_hasWon) {
+        if (_appIsActive && !_isPaused && !_hasEnded) {
           _nightTimer.start();
         }
       }
@@ -123,13 +131,13 @@ class _GameScreenState extends State<GameScreen>
       return;
     }
 
-    if (!_isPaused && !_hasWon) {
+    if (!_isPaused && !_hasEnded) {
       _nightTimer.resume();
     }
   }
 
   void _onNightTimerChanged() {
-    if (!mounted || _hasWon) return;
+    if (!mounted || _hasEnded) return;
 
     final elapsedSeconds = _nightTimer.elapsedSeconds;
 
@@ -159,6 +167,38 @@ class _GameScreenState extends State<GameScreen>
       _areCamerasOpen = false;
       _isPaused = false;
     });
+  }
+
+  void _handlePlayerCaught(AnimatronicType type) {
+    if (!mounted || _hasEnded) return;
+
+    _nightTimer.pause();
+
+    game.stopMoving();
+    game.player?.setMotion(0, 0);
+    game.pauseEngine();
+
+    _powerSystem.setCamerasOpen(false);
+
+    setState(() {
+      _caughtBy = type;
+      _showJumpscare = true;
+      _areCamerasOpen = false;
+      _isPaused = false;
+    });
+
+    _jumpscareTimer?.cancel();
+
+    _jumpscareTimer = Timer(
+      const Duration(milliseconds: 1500),
+      () {
+        if (!mounted) return;
+
+        setState(() {
+          _showJumpscare = false;
+        });
+      },
+    );
   }
 
   void _openCameras() {
@@ -217,7 +257,7 @@ class _GameScreenState extends State<GameScreen>
   void _resumeGame() {
     if (_isTransitioning ||
         _areCamerasOpen ||
-        _hasWon) {
+        _hasEnded) {
       return;
     }
 
@@ -292,7 +332,7 @@ class _GameScreenState extends State<GameScreen>
   Future<void> _restartGame() async {
     if (_isTransitioning) return;
 
-    if (!_hasWon) {
+    if (!_hasEnded) {
       final confirmed = await _showConfirmation(
         title: 'Reiniciar turno?',
         message: 'O progresso do turno atual será perdido.',
@@ -307,6 +347,7 @@ class _GameScreenState extends State<GameScreen>
     game.stopMoving();
     game.pauseEngine();
 
+    _jumpscareTimer?.cancel();
     _lastPowerSecond = 0;
 
     _nightTimer.reset();
@@ -322,6 +363,8 @@ class _GameScreenState extends State<GameScreen>
       _isNearDesk = false;
       _areCamerasOpen = false;
       _hasWon = false;
+      _caughtBy = null;
+      _showJumpscare = false;
     });
 
     if (_appIsActive) {
@@ -344,7 +387,7 @@ class _GameScreenState extends State<GameScreen>
     try {
       await _roomFade.forward(from: 0).orCancel;
 
-      if (!mounted || _hasWon) return;
+      if (!mounted || _hasEnded) return;
 
       game.changeRoom();
 
@@ -358,13 +401,13 @@ class _GameScreenState extends State<GameScreen>
 
       await WidgetsBinding.instance.endOfFrame;
 
-      if (!mounted || _hasWon) return;
+      if (!mounted || _hasEnded) return;
 
       await Future<void>.delayed(
         const Duration(milliseconds: 150),
       );
 
-      if (!mounted || _hasWon) return;
+      if (!mounted || _hasEnded) return;
 
       await _roomFade.reverse().orCancel;
     } on TickerCanceled {
@@ -373,7 +416,7 @@ class _GameScreenState extends State<GameScreen>
       if (mounted) {
         game.stopMoving();
 
-        if (!_hasWon && !_isPaused) {
+        if (!_hasEnded && !_isPaused) {
           game.resumeEngine();
         }
 
@@ -385,7 +428,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _exitGame() async {
-    if (!_hasWon) {
+    if (!_hasEnded) {
       final confirmed = await _showConfirmation(
         title: 'Sair do turno?',
         message: 'O progresso do turno atual será perdido.',
@@ -419,6 +462,7 @@ class _GameScreenState extends State<GameScreen>
     game.stopMoving();
     game.pauseEngine();
 
+    _jumpscareTimer?.cancel();
     _roomFade.dispose();
 
     super.dispose();
@@ -823,6 +867,121 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _buildGameOverScreen() {
+    final animatronic = _caughtBy!;
+
+    if (_showJumpscare) {
+      return Positioned.fill(
+        child: ColoredBox(
+          color: Colors.black,
+          child: ClipRect(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(
+                begin: 1.0,
+                end: 1.40,
+              ),
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (context, scale, child) {
+                return Transform.scale(
+                  scale: scale,
+                  alignment: Alignment.topCenter,
+                  child: child,
+                );
+              },
+              child: SizedBox.expand(
+                child: Image.asset(
+                  'assets/images/animatronics/${animatronic.name}.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  filterQuality: FilterQuality.none,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: Container(
+              width: 350,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17131D),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF9E3535),
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'THE LAST SHIFT',
+                    style: TextStyle(
+                      color: Color(0xFFB54A4A),
+                      fontSize: 12,
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'GAME OVER',
+                    style: TextStyle(
+                      color: Color(0xFFE57373),
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 3,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Foste apanhado por ${animatronic.name.toUpperCase()}.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Hora da captura: ${_nightTimer.formattedTime}',
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  _pauseMenuButton(
+                    text: 'TENTAR NOVAMENTE',
+                    icon: Icons.restart_alt_rounded,
+                    onPressed: _restartGame,
+                    color: const Color(0xFFE57373),
+                  ),
+                  const SizedBox(height: 10),
+                  _pauseMenuButton(
+                    text: 'VOLTAR AO MENU',
+                    icon: Icons.logout_rounded,
+                    onPressed: _exitGame,
+                    color: Colors.white70,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildVictoryScreen() {
     return Positioned.fill(
       child: Container(
@@ -1006,7 +1165,7 @@ class _GameScreenState extends State<GameScreen>
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || _isTransitioning || _hasWon) return;
+        if (didPop || _isTransitioning || _hasEnded) return;
 
         if (_areCamerasOpen) {
           _closeCameras();
@@ -1114,10 +1273,10 @@ class _GameScreenState extends State<GameScreen>
                 !_isNearExit)
               _buildCameraButton(),
 
-            if (_isPaused && !_hasWon)
+            if (_isPaused && !_hasEnded)
               _buildPauseMenu(),
 
-            if (_areCamerasOpen && !_hasWon)
+            if (_areCamerasOpen && !_hasEnded)
               Positioned.fill(
                 child: Column(
                   children: [
@@ -1134,11 +1293,11 @@ class _GameScreenState extends State<GameScreen>
 
             if (!_isPaused &&
                 !_isTransitioning &&
-                !_hasWon &&
+                !_hasEnded &&
                 !_areCamerasOpen)
               _buildNightClock(),
 
-            if (_isTransitioning && !_hasWon)
+            if (_isTransitioning && !_hasEnded)
               Positioned.fill(
                 child: FadeTransition(
                   opacity: _roomFade,
@@ -1150,6 +1309,9 @@ class _GameScreenState extends State<GameScreen>
 
             if (_hasWon)
               _buildVictoryScreen(),
+
+            if (_caughtBy != null)
+              _buildGameOverScreen(),
           ],
         ),
       ),
