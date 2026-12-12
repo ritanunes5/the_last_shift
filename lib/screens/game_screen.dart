@@ -9,14 +9,12 @@ import '../game/animatronic.dart';
 import '../game/night_timer.dart';
 import '../game/power_system.dart';
 import 'security_cameras_screen.dart';
+import 'night_task_screen.dart';
 
 class GameScreen extends StatefulWidget {
   final String characterAsset;
 
-  const GameScreen({
-    super.key,
-    required this.characterAsset,
-  });
+  const GameScreen({super.key, required this.characterAsset});
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -40,16 +38,84 @@ class _GameScreenState extends State<GameScreen>
   bool _hasWon = false;
   AnimatronicType? _caughtBy;
   bool _showJumpscare = false;
+
+  final Set<NightTask> _completedTasks = {};
+  NightTask? _activeTask;
+  String? _taskNotice;
+  int _taskNoticeVersion = 0;
+  Timer? _taskProximityTimer;
+  NightTask? _nearTask;
+  bool _taskPanelMinimized = false;
+  final Map<NightTask, Stopwatch> _taskTimers = {};
+  final Map<NightTask, int> _taskBonuses = {};
+
+  static const _taskSpots = <_TaskSpot>[
+    _TaskSpot(
+      NightTask.cleaning,
+      GameRoom.partyRoom,
+      Offset(0.35, 0.82),
+      'Sala de festas · mesa esquerda',
+    ),
+    _TaskSpot(
+      NightTask.cleaning2,
+      GameRoom.partyRoom,
+      Offset(0.61, 0.945),
+      'Sala de festas · mesa central',
+    ),
+    _TaskSpot(
+      NightTask.cleaning3,
+      GameRoom.partyRoom,
+      Offset(0.85, 0.82),
+      'Sala de festas · mesa direita',
+    ),
+    _TaskSpot(
+      NightTask.orders,
+      GameRoom.partyRoom,
+      Offset(0.81, 0.95),
+      'Sala de festas · zona direita, à frente',
+    ),
+    _TaskSpot(
+      NightTask.wires,
+      GameRoom.hallway,
+      Offset(0.70, 0.77),
+      'Corredor · quadro elétrico',
+    ),
+    _TaskSpot(
+      NightTask.breakers,
+      GameRoom.hallway,
+      Offset(0.60, 0.86),
+      'Corredor · zona central, à frente',
+    ),
+    _TaskSpot(
+      NightTask.cameras,
+      GameRoom.securityOffice,
+      Offset(0.40, 0.80),
+      'Escritório · monitores',
+    ),
+    _TaskSpot(
+      NightTask.terminal,
+      GameRoom.securityOffice,
+      Offset(0.74, 0.81),
+      'Escritório · lado direito da secretária',
+    ),
+  ];
+
+  int get _taskScore => _completedTasks.fold<int>(
+    0,
+    (total, task) =>
+        total + NightTaskScreen.pointsFor(task) + (_taskBonuses[task] ?? 0),
+  );
   Timer? _jumpscareTimer;
 
   bool get _hasEnded => _hasWon || _caughtBy != null;
   bool _appIsActive = true;
 
   bool get _controlsAvailable =>
+      _activeTask == null &&
       !_isPaused &&
-          !_isTransitioning &&
-          !_areCamerasOpen &&
-          !_hasEnded;
+      !_isTransitioning &&
+      !_areCamerasOpen &&
+      !_hasEnded;
 
   TheLastShiftGame _createGame() {
     return TheLastShiftGame(
@@ -87,16 +153,22 @@ class _GameScreenState extends State<GameScreen>
     _nightTimer = NightTimer();
     _powerSystem = PowerSystem();
 
-    _hudUpdates = Listenable.merge([
-      _nightTimer,
-      _powerSystem,
-    ]);
+    _hudUpdates = Listenable.merge([_nightTimer, _powerSystem]);
 
     _nightTimer.addListener(_onNightTimerChanged);
 
     game = _createGame();
 
     _powerSystem.addListener(_syncEmergencyLights);
+
+    // Atualiza o indicador quando o guarda entra ou sai de uma zona.
+    _taskProximityTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (!mounted || !_appIsActive || !_controlsAvailable) return;
+      final nearby = _taskAtPlayer();
+      if (nearby != _nearTask) {
+        setState(() => _nearTask = nearby);
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -108,9 +180,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _syncEmergencyLights() {
-    game.setEmergencyLights(
-      _powerSystem.emergencyLightsOn,
-    );
+    game.setEmergencyLights(_powerSystem.emergencyLightsOn);
   }
 
   void _toggleFlashlight() {
@@ -141,8 +211,7 @@ class _GameScreenState extends State<GameScreen>
 
     final elapsedSeconds = _nightTimer.elapsedSeconds;
 
-    final deltaSeconds =
-        elapsedSeconds - _lastPowerSecond;
+    final deltaSeconds = elapsedSeconds - _lastPowerSecond;
 
     _lastPowerSecond = elapsedSeconds;
 
@@ -164,9 +233,269 @@ class _GameScreenState extends State<GameScreen>
 
     setState(() {
       _hasWon = true;
+      _activeTask = null;
       _areCamerasOpen = false;
       _isPaused = false;
     });
+  }
+
+  // O guarda usa a posição dos pés, na escala normalizada da sala.
+  NightTask? _taskAtPlayer() {
+    final guard = game.player;
+    if (guard == null || game.size.x <= 0 || game.size.y <= 0) {
+      return null;
+    }
+
+    final feet = Offset(
+      guard.position.x / game.size.x,
+      guard.position.y / game.size.y,
+    );
+    NightTask? nearest;
+    double best = 1.0;
+
+    for (final spot in _taskSpots) {
+      if (spot.room != game.currentRoom ||
+          _completedTasks.contains(spot.task)) {
+        continue;
+      }
+
+      // Elipse de proximidade: pequena zona em redor do ponto no chão.
+      final dx = (feet.dx - spot.position.dx) / 0.055;
+      final dy = (feet.dy - spot.position.dy) / 0.055;
+      final distance = dx * dx + dy * dy;
+      if (distance <= best) {
+        best = distance;
+        nearest = spot.task;
+      }
+    }
+    return nearest;
+  }
+
+  void _openTask() {
+    if (!_controlsAvailable || game.player == null) return;
+
+    // Volta a verificar a posição real ao carregar no botão.
+    final task = _taskAtPlayer();
+    if (task == null) return;
+
+    game.stopMoving();
+    game.player?.setMotion(0, 0);
+
+    setState(() {
+      _activeTask = task;
+      _taskTimers.putIfAbsent(task, () => Stopwatch()..start());
+    });
+  }
+
+  void _closeTask() {
+    if (!mounted || _activeTask == null) return;
+
+    setState(() {
+      _activeTask = null;
+    });
+  }
+
+  void _completeTask() {
+    final task = _activeTask;
+    if (!mounted ||
+        _hasEnded ||
+        task == null ||
+        _completedTasks.contains(task)) {
+      return;
+    }
+
+    final points = NightTaskScreen.pointsFor(task);
+    final timer = _taskTimers.remove(task);
+    timer?.stop();
+    final bonus = timer == null
+        ? 0
+        : NightTaskScreen.bonusFor(task, timer.elapsed);
+    final version = ++_taskNoticeVersion;
+
+    setState(() {
+      _completedTasks.add(task);
+      _activeTask = null;
+      _nearTask = null;
+      _taskBonuses[task] = bonus;
+      _taskNotice = 'CONCLUÍDA +$points · BÓNUS +$bonus';
+    });
+
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (!mounted || version != _taskNoticeVersion) return;
+      setState(() {
+        _taskNotice = null;
+      });
+    });
+  }
+
+  Widget _buildTaskListPanel() {
+    const gold = Color(0xFFD4B468);
+    const green = Color(0xFF91C99B);
+    final nearby = _taskAtPlayer();
+
+    return Positioned(
+      top: 76,
+      right: 18,
+      bottom: 132,
+      child: Align(
+        alignment: Alignment.topRight,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: _taskPanelMinimized ? 170 : 248,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xD908070D),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: gold.withValues(alpha: .55)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: () => setState(() {
+                    _taskPanelMinimized = !_taskPanelMinimized;
+                  }),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.assignment_outlined,
+                        color: gold,
+                        size: 15,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'TAREFAS ${_completedTasks.length}/${NightTaskScreen.totalTasks}',
+                          style: const TextStyle(
+                            color: gold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _taskPanelMinimized ? Icons.add : Icons.remove,
+                        color: gold,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                LinearProgressIndicator(
+                  value: _completedTasks.length / NightTaskScreen.totalTasks,
+                  color: green,
+                  backgroundColor: Colors.white12,
+                  minHeight: 3,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$_taskScore PTS',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (_taskNotice != null)
+                  Text(
+                    _taskNotice!,
+                    style: const TextStyle(color: green, fontSize: 9),
+                  ),
+                if (!_taskPanelMinimized)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          for (final spot in _taskSpots)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    _completedTasks.contains(spot.task)
+                                        ? Icons.check_circle_outline
+                                        : Icons.radio_button_unchecked,
+                                    size: 13,
+                                    color: _completedTasks.contains(spot.task)
+                                        ? green
+                                        : nearby == spot.task
+                                        ? gold
+                                        : Colors.white54,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          NightTaskScreen.titleFor(spot.task),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color:
+                                                _completedTasks.contains(
+                                                  spot.task,
+                                                )
+                                                ? green
+                                                : nearby == spot.task
+                                                ? gold
+                                                : Colors.white,
+                                            decoration:
+                                                _completedTasks.contains(
+                                                  spot.task,
+                                                )
+                                                ? TextDecoration.lineThrough
+                                                : null,
+                                          ),
+                                        ),
+                                        Text(
+                                          spot.label,
+                                          style: const TextStyle(
+                                            color: Colors.white54,
+                                            fontSize: 9,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTaskInteractButton() {
+    final task = _taskAtPlayer();
+    if (task == null) return const SizedBox.shrink();
+    return Positioned(
+      right: 20,
+      bottom: (_isNearExit || _isNearDesk) ? 76 : 18,
+      child: OutlinedButton.icon(
+        onPressed: _openTask,
+        icon: const Icon(Icons.handyman_outlined, size: 18),
+        label: const Text('INTERAGIR'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFFD4B468),
+          backgroundColor: Colors.black87,
+          side: const BorderSide(color: Color(0xFFD4B468)),
+        ),
+      ),
+    );
   }
 
   void _handlePlayerCaught(AnimatronicType type) {
@@ -182,6 +511,7 @@ class _GameScreenState extends State<GameScreen>
 
     setState(() {
       _caughtBy = type;
+      _activeTask = null;
       _showJumpscare = true;
       _areCamerasOpen = false;
       _isPaused = false;
@@ -189,16 +519,13 @@ class _GameScreenState extends State<GameScreen>
 
     _jumpscareTimer?.cancel();
 
-    _jumpscareTimer = Timer(
-      const Duration(milliseconds: 1500),
-      () {
-        if (!mounted) return;
+    _jumpscareTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
 
-        setState(() {
-          _showJumpscare = false;
-        });
-      },
-    );
+      setState(() {
+        _showJumpscare = false;
+      });
+    });
   }
 
   void _openCameras() {
@@ -255,9 +582,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _resumeGame() {
-    if (_isTransitioning ||
-        _areCamerasOpen ||
-        _hasEnded) {
+    if (_isTransitioning || _areCamerasOpen || _hasEnded) {
       return;
     }
 
@@ -291,12 +616,7 @@ class _GameScreenState extends State<GameScreen>
               fontWeight: FontWeight.bold,
             ),
           ),
-          content: Text(
-            message,
-            style: const TextStyle(
-              color: Colors.white70,
-            ),
-          ),
+          content: Text(message, style: const TextStyle(color: Colors.white70)),
           actions: [
             TextButton(
               onPressed: () {
@@ -304,9 +624,7 @@ class _GameScreenState extends State<GameScreen>
               },
               child: const Text(
                 'Cancelar',
-                style: TextStyle(
-                  color: Colors.white70,
-                ),
+                style: TextStyle(color: Colors.white70),
               ),
             ),
             TextButton(
@@ -364,6 +682,14 @@ class _GameScreenState extends State<GameScreen>
       _areCamerasOpen = false;
       _hasWon = false;
       _caughtBy = null;
+      _activeTask = null;
+      _completedTasks.clear();
+      _taskTimers.clear();
+      _taskBonuses.clear();
+      _taskPanelMinimized = false;
+      _nearTask = null;
+      _taskNotice = null;
+      _taskNoticeVersion++;
       _showJumpscare = false;
     });
 
@@ -403,9 +729,7 @@ class _GameScreenState extends State<GameScreen>
 
       if (!mounted || _hasEnded) return;
 
-      await Future<void>.delayed(
-        const Duration(milliseconds: 150),
-      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
 
       if (!mounted || _hasEnded) return;
 
@@ -451,6 +775,7 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   void dispose() {
+    _taskProximityTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
 
     _nightTimer.removeListener(_onNightTimerChanged);
@@ -479,10 +804,7 @@ class _GameScreenState extends State<GameScreen>
       height: 44,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(
-          icon,
-          size: 20,
-        ),
+        icon: Icon(icon, size: 20),
         label: Text(
           text,
           style: const TextStyle(
@@ -493,12 +815,8 @@ class _GameScreenState extends State<GameScreen>
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
           backgroundColor: const Color(0xFF29242F),
-          side: BorderSide(
-            color: color.withValues(alpha: 0.65),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          side: BorderSide(color: color.withValues(alpha: 0.65)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
@@ -518,8 +836,7 @@ class _GameScreenState extends State<GameScreen>
                 color: const Color(0xFF17131D),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: const Color(0xFFE0B34C)
-                      .withValues(alpha: 0.45),
+                  color: const Color(0xFFE0B34C).withValues(alpha: 0.45),
                 ),
               ),
               child: Column(
@@ -547,10 +864,7 @@ class _GameScreenState extends State<GameScreen>
                   const SizedBox(height: 6),
                   const Text(
                     'O turno ainda não terminou...',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white54, fontSize: 13),
                   ),
                   const SizedBox(height: 20),
                   _pauseMenuButton(
@@ -627,10 +941,7 @@ class _GameScreenState extends State<GameScreen>
               value: _nightTimer.progress,
               minHeight: 4,
               backgroundColor: Colors.white12,
-              valueColor:
-              AlwaysStoppedAnimation<Color>(
-                clockColor,
-              ),
+              valueColor: AlwaysStoppedAnimation<Color>(clockColor),
             ),
           ),
         ],
@@ -647,11 +958,7 @@ class _GameScreenState extends State<GameScreen>
         children: [
           Row(
             children: [
-              Icon(
-                Icons.battery_charging_full,
-                size: 13,
-                color: _energyColor,
-              ),
+              Icon(Icons.battery_charging_full, size: 13, color: _energyColor),
               const SizedBox(width: 4),
               Text(
                 'ENERGIA',
@@ -681,10 +988,7 @@ class _GameScreenState extends State<GameScreen>
               value: _powerSystem.progress,
               minHeight: 4,
               backgroundColor: Colors.white12,
-              valueColor:
-              AlwaysStoppedAnimation<Color>(
-                _energyColor,
-              ),
+              valueColor: AlwaysStoppedAnimation<Color>(_energyColor),
             ),
           ),
           const SizedBox(height: 7),
@@ -699,28 +1003,19 @@ class _GameScreenState extends State<GameScreen>
                 ),
               ),
               const SizedBox(width: 6),
-              ...List.generate(
-                4,
-                    (index) {
-                  final active =
-                      index < _powerSystem.usageLevel;
+              ...List.generate(4, (index) {
+                final active = index < _powerSystem.usageLevel;
 
-                  return Container(
-                    width: 8,
-                    height: 12,
-                    margin: const EdgeInsets.only(
-                      right: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? _energyColor
-                          : Colors.white12,
-                      borderRadius:
-                      BorderRadius.circular(2),
-                    ),
-                  );
-                },
-              ),
+                return Container(
+                  width: 8,
+                  height: 12,
+                  margin: const EdgeInsets.only(right: 3),
+                  decoration: BoxDecoration(
+                    color: active ? _energyColor : Colors.white12,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                );
+              }),
             ],
           ),
         ],
@@ -739,25 +1034,15 @@ class _GameScreenState extends State<GameScreen>
             const clockColor = Color(0xFFE0B34C);
 
             return Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(
-                  alpha: 0.80,
-                ),
+                color: Colors.black.withValues(alpha: 0.80),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: clockColor.withValues(
-                    alpha: 0.65,
-                  ),
-                ),
+                border: Border.all(color: clockColor.withValues(alpha: 0.65)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildClockPanel(clockColor),
 
@@ -777,16 +1062,10 @@ class _GameScreenState extends State<GameScreen>
     return Container(
       height: 44,
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: const BoxDecoration(
         color: Color(0xFF0B100D),
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFF405247),
-          ),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFF405247))),
       ),
       child: AnimatedBuilder(
         animation: _hudUpdates,
@@ -839,26 +1118,19 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                ...List.generate(
-                  4,
-                      (index) {
-                    return Container(
-                      width: 9,
-                      height: 16,
-                      margin: const EdgeInsets.only(
-                        right: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                        index < _powerSystem.usageLevel
-                            ? _energyColor
-                            : Colors.white12,
-                        borderRadius:
-                        BorderRadius.circular(2),
-                      ),
-                    );
-                  },
-                ),
+                ...List.generate(4, (index) {
+                  return Container(
+                    width: 9,
+                    height: 16,
+                    margin: const EdgeInsets.only(right: 4),
+                    decoration: BoxDecoration(
+                      color: index < _powerSystem.usageLevel
+                          ? _energyColor
+                          : Colors.white12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  );
+                }),
               ],
             ),
           );
@@ -876,10 +1148,7 @@ class _GameScreenState extends State<GameScreen>
           color: Colors.black,
           child: ClipRect(
             child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(
-                begin: 1.0,
-                end: 1.40,
-              ),
+              tween: Tween<double>(begin: 1.0, end: 1.40),
               duration: const Duration(milliseconds: 450),
               curve: Curves.easeOutCubic,
               builder: (context, scale, child) {
@@ -915,10 +1184,7 @@ class _GameScreenState extends State<GameScreen>
               decoration: BoxDecoration(
                 color: const Color(0xFF17131D),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFF9E3535),
-                  width: 1.5,
-                ),
+                border: Border.all(color: const Color(0xFF9E3535), width: 1.5),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -945,10 +1211,7 @@ class _GameScreenState extends State<GameScreen>
                   Text(
                     'Foste apanhado por ${animatronic.name.toUpperCase()}.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -995,10 +1258,7 @@ class _GameScreenState extends State<GameScreen>
               decoration: BoxDecoration(
                 color: const Color(0xFF17131D),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFFE0B34C),
-                  width: 1.5,
-                ),
+                border: Border.all(color: const Color(0xFFE0B34C), width: 1.5),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1035,15 +1295,12 @@ class _GameScreenState extends State<GameScreen>
                   const SizedBox(height: 8),
                   const Text(
                     'Sobreviveste à noite.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Energia restante: '
-                        '${_powerSystem.percentage}%',
+                    '${_powerSystem.percentage}%',
                     style: TextStyle(
                       color: _energyColor,
                       fontSize: 14,
@@ -1054,10 +1311,7 @@ class _GameScreenState extends State<GameScreen>
                   const Text(
                     'Mas a pizzaria ainda guarda segredos...',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                   const SizedBox(height: 20),
                   _pauseMenuButton(
@@ -1092,16 +1346,10 @@ class _GameScreenState extends State<GameScreen>
       shape: const CircleBorder(),
       child: IconButton(
         onPressed: _toggleFlashlight,
-        tooltip: isOn
-            ? 'Desligar lanterna'
-            : 'Ligar lanterna',
+        tooltip: isOn ? 'Desligar lanterna' : 'Ligar lanterna',
         icon: Icon(
-          isOn
-              ? Icons.flashlight_on
-              : Icons.flashlight_off,
-          color: isOn
-              ? const Color(0xFFE0B34C)
-              : Colors.white54,
+          isOn ? Icons.flashlight_on : Icons.flashlight_off,
+          color: isOn ? const Color(0xFFE0B34C) : Colors.white54,
           size: 28,
         ),
       ),
@@ -1124,15 +1372,11 @@ class _GameScreenState extends State<GameScreen>
           return OutlinedButton.icon(
             onPressed: hasPower ? _openCameras : null,
             icon: Icon(
-              hasPower
-                  ? Icons.videocam_outlined
-                  : Icons.videocam_off_outlined,
+              hasPower ? Icons.videocam_outlined : Icons.videocam_off_outlined,
               size: 24,
             ),
             label: Text(
-              hasPower
-                  ? 'ACEDER ÀS CÂMARAS'
-                  : 'SEM ENERGIA',
+              hasPower ? 'ACEDER ÀS CÂMARAS' : 'SEM ENERGIA',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1,
@@ -1143,13 +1387,8 @@ class _GameScreenState extends State<GameScreen>
               disabledForegroundColor: buttonColor,
               backgroundColor: Colors.black87,
               disabledBackgroundColor: Colors.black87,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 14,
-              ),
-              side: BorderSide(
-                color: buttonColor,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              side: BorderSide(color: buttonColor),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -1166,6 +1405,11 @@ class _GameScreenState extends State<GameScreen>
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || _isTransitioning || _hasEnded) return;
+
+        if (_activeTask != null) {
+          _closeTask();
+          return;
+        }
 
         if (_areCamerasOpen) {
           _closeCameras();
@@ -1186,10 +1430,7 @@ class _GameScreenState extends State<GameScreen>
             Center(
               child: AspectRatio(
                 aspectRatio: 1672 / 941,
-                child: GameWidget(
-                  key: ObjectKey(game),
-                  game: game,
-                ),
+                child: GameWidget(key: ObjectKey(game), game: game),
               ),
             ),
 
@@ -1197,9 +1438,7 @@ class _GameScreenState extends State<GameScreen>
               Positioned(
                 left: 20,
                 bottom: 18,
-                child: _VirtualJoystick(
-                  onDirectionChanged: _handleMovement,
-                ),
+                child: _VirtualJoystick(onDirectionChanged: _handleMovement),
               ),
 
             if (_controlsAvailable)
@@ -1214,9 +1453,7 @@ class _GameScreenState extends State<GameScreen>
                     const SizedBox(width: 10),
 
                     Material(
-                      color: Colors.black.withValues(
-                        alpha: 0.50,
-                      ),
+                      color: Colors.black.withValues(alpha: 0.50),
                       shape: const CircleBorder(),
                       child: IconButton(
                         onPressed: _pauseGame,
@@ -1238,10 +1475,7 @@ class _GameScreenState extends State<GameScreen>
                 bottom: 18,
                 child: OutlinedButton.icon(
                   onPressed: _interactWithExit,
-                  icon: const Icon(
-                    Icons.door_front_door_outlined,
-                    size: 24,
-                  ),
+                  icon: const Icon(Icons.door_front_door_outlined, size: 24),
                   label: Text(
                     game.exitLabel,
                     style: const TextStyle(
@@ -1250,31 +1484,24 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor:
-                    const Color(0xFFE0B34C),
+                    foregroundColor: const Color(0xFFE0B34C),
                     backgroundColor: Colors.black87,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 14,
                     ),
-                    side: const BorderSide(
-                      color: Color(0xFFE0B34C),
-                    ),
+                    side: const BorderSide(color: Color(0xFFE0B34C)),
                     shape: RoundedRectangleBorder(
-                      borderRadius:
-                      BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),
               ),
 
-            if (_controlsAvailable &&
-                _isNearDesk &&
-                !_isNearExit)
+            if (_controlsAvailable && _isNearDesk && !_isNearExit)
               _buildCameraButton(),
 
-            if (_isPaused && !_hasEnded)
-              _buildPauseMenu(),
+            if (_isPaused && !_hasEnded) _buildPauseMenu(),
 
             if (_areCamerasOpen && !_hasEnded)
               Positioned.fill(
@@ -1301,17 +1528,27 @@ class _GameScreenState extends State<GameScreen>
               Positioned.fill(
                 child: FadeTransition(
                   opacity: _roomFade,
-                  child: const ColoredBox(
-                    color: Colors.black,
-                  ),
+                  child: const ColoredBox(color: Colors.black),
                 ),
               ),
 
-            if (_hasWon)
-              _buildVictoryScreen(),
+            if (_hasWon) _buildVictoryScreen(),
 
-            if (_caughtBy != null)
-              _buildGameOverScreen(),
+            if (_controlsAvailable) _buildTaskListPanel(),
+
+            if (_controlsAvailable) _buildTaskInteractButton(),
+
+            if (_activeTask != null && !_hasEnded)
+              Positioned.fill(
+                child: NightTaskScreen(
+                  key: ValueKey(_activeTask),
+                  task: _activeTask!,
+                  onComplete: _completeTask,
+                  onClose: _closeTask,
+                ),
+              ),
+
+            if (_caughtBy != null) _buildGameOverScreen(),
           ],
         ),
       ),
@@ -1319,20 +1556,25 @@ class _GameScreenState extends State<GameScreen>
   }
 }
 
+class _TaskSpot {
+  const _TaskSpot(this.task, this.room, this.position, this.label);
+
+  final NightTask task;
+  final GameRoom room;
+  final Offset position;
+  final String label;
+}
+
 class _VirtualJoystick extends StatefulWidget {
   final Function(double, double) onDirectionChanged;
 
-  const _VirtualJoystick({
-    required this.onDirectionChanged,
-  });
+  const _VirtualJoystick({required this.onDirectionChanged});
 
   @override
-  State<_VirtualJoystick> createState() =>
-      _VirtualJoystickState();
+  State<_VirtualJoystick> createState() => _VirtualJoystickState();
 }
 
-class _VirtualJoystickState
-    extends State<_VirtualJoystick> {
+class _VirtualJoystickState extends State<_VirtualJoystick> {
   static const double radius = 30;
 
   static const Offset center = Offset(50, 50);
@@ -1343,18 +1585,13 @@ class _VirtualJoystickState
     final offset = localPosition - center;
     final distance = offset.distance;
 
-    final direction = distance > radius
-        ? offset / distance
-        : offset / radius;
+    final direction = distance > radius ? offset / distance : offset / radius;
 
     setState(() {
       _direction = direction;
     });
 
-    widget.onDirectionChanged(
-      direction.dx,
-      direction.dy,
-    );
+    widget.onDirectionChanged(direction.dx, direction.dy);
   }
 
   void _stopMoving() {
@@ -1387,13 +1624,10 @@ class _VirtualJoystickState
               width: 100,
               height: 100,
               decoration: BoxDecoration(
-                color: Colors.black.withValues(
-                  alpha: 0.28,
-                ),
+                color: Colors.black.withValues(alpha: 0.28),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFFE0B34C)
-                      .withValues(alpha: 0.45),
+                  color: const Color(0xFFE0B34C).withValues(alpha: 0.45),
                   width: 1.5,
                 ),
               ),
@@ -1404,14 +1638,11 @@ class _VirtualJoystickState
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0B34C)
-                      .withValues(alpha: 0.75),
+                  color: const Color(0xFFE0B34C).withValues(alpha: 0.75),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: 0.4,
-                      ),
+                      color: Colors.black.withValues(alpha: 0.4),
                       blurRadius: 5,
                     ),
                   ],
