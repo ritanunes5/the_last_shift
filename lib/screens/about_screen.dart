@@ -68,22 +68,50 @@ class AboutScreen extends StatelessWidget {
 
             _section(
               'CRÉDITOS',
-              'Jogo académico independente, inspirado '
-                  'em Five Nights at Freddy\'s.\n\n'
-                  'Five Nights at Freddy\'s e as suas '
-                  'personagens pertencem aos respetivos '
-                  'titulares dos direitos.\n\n'
-                  'A identificação individual das fontes '
-                  'e licenças dos recursos gráficos e '
-                  'sonoros encontra-se por confirmar.',
+              'The Last Shift é um projeto académico, '
+                  'independente, não oficial e sem fins '
+                  'comerciais, inspirado em Five Nights '
+                  'at Freddy\'s, criado por Scott Cawthon.\n\n'
+                  'RECURSOS GRÁFICOS\n'
+                  'Os sprites dos guardas, os cenários e '
+                  'os sprites dos animatronics foram '
+                  'gerados através do ChatGPT e do Nano Banana 3 para este '
+                  'projeto. Os animatronics representam '
+                  'personagens da franquia original.\n\n'
+                  'O ícone da aplicação foi criado '
+                  'especificamente para o projeto, '
+                  'com recurso a gráficos vetoriais.\n\n'
+                  'RECURSOS SONOROS\n'
+                  'Os sons do menu, o ambiente sonoro '
+                  'da pizzeria, a interferência das '
+                  'câmaras e a falha elétrica foram '
+                  'criados com o apoio do ChatGPT.\n\n'
+                  'As risadas do Freddy e os sons dos '
+                  'jumpscares são provenientes de '
+                  'Five Nights at Freddy\'s.\n\n'
+                  'DIREITOS DE AUTOR\n'
+                  'Five Nights at Freddy\'s, as suas '
+                  'personagens e os recursos sonoros '
+                  'originais pertencem aos respetivos '
+                  'titulares dos direitos de autor.\n\n'
+                  'Não foi confirmada uma licença de '
+                  'redistribuição dos recursos de terceiros.\n\n'
+                  'Este projeto não possui qualquer '
+                  'afiliação oficial com a franquia '
+                  'Five Nights at Freddy\'s.',
             ),
 
             _section(
               'INTELIGÊNCIA ARTIFICIAL',
-              'Foram utilizadas ferramentas de inteligência '
-                  'artificial como apoio ao desenvolvimento. '
-                  'A sua utilização é descrita na '
-                  'documentação do projeto.',
+              'O ChatGPT foi utilizado como ferramenta '
+                  'de apoio ao desenvolvimento do projeto, '
+                  'nomeadamente na implementação e revisão '
+                  'de código, resolução de erros, criação '
+                  'de recursos gráficos e sonoros, '
+                  'estruturação de funcionalidades e '
+                  'preparação da documentação.\n\n'
+                  'A utilização de inteligência artificial '
+                  'é descrita na documentação do projeto.',
             ),
 
             const SizedBox(height: 12),
