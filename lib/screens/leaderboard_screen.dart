@@ -33,12 +33,10 @@ class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  State<LeaderboardScreen> createState() =>
-      _LeaderboardScreenState();
+  State<LeaderboardScreen> createState() => _LeaderboardScreenState();
 }
 
-class _LeaderboardScreenState
-    extends State<LeaderboardScreen> {
+class _LeaderboardScreenState extends State<LeaderboardScreen> {
   final _service = GameService();
 
   late Future<List<LeaderboardEntry>> _future;
@@ -76,15 +74,10 @@ class _LeaderboardScreenState
 
   Widget _buildHeader(bool loading) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       decoration: const BoxDecoration(
         color: Color(0xFF141019),
-        border: Border(
-          bottom: BorderSide(color: _borderColor),
-        ),
+        border: Border(bottom: BorderSide(color: _borderColor)),
       ),
       child: Row(
         children: [
@@ -98,8 +91,7 @@ class _LeaderboardScreenState
 
           const Expanded(
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'FAZBEAR ENTERTAINMENT',
@@ -145,17 +137,10 @@ class _LeaderboardScreenState
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(
-        top: 4,
-        bottom: 10,
-      ),
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 15,
-            color: _gold,
-          ),
+          Container(width: 3, height: 15, color: _gold),
 
           const SizedBox(width: 8),
 
@@ -175,31 +160,18 @@ class _LeaderboardScreenState
 
           const SizedBox(width: 8),
 
-          const Expanded(
-            child: Divider(
-              color: _borderColor,
-            ),
-          ),
+          const Expanded(child: Divider(color: _borderColor)),
         ],
       ),
     );
   }
 
-  Widget _buildPodium(
-      List<LeaderboardEntry> entries,
-      String? myId,
-      ) {
-    final first = entries
-        .where((entry) => entry.rank == 1)
-        .toList();
+  Widget _buildPodium(List<LeaderboardEntry> entries, String? myId) {
+    final first = entries.where((entry) => entry.rank == 1).toList();
 
-    final second = entries
-        .where((entry) => entry.rank == 2)
-        .toList();
+    final second = entries.where((entry) => entry.rank == 2).toList();
 
-    final third = entries
-        .where((entry) => entry.rank == 3)
-        .toList();
+    final third = entries.where((entry) => entry.rank == 3).toList();
 
     return _RankingPanel(
       child: LayoutBuilder(
@@ -207,8 +179,7 @@ class _LeaderboardScreenState
           final compact = constraints.maxWidth < 380;
 
           return Row(
-            crossAxisAlignment:
-            CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: _PodiumPlace(
@@ -247,21 +218,15 @@ class _LeaderboardScreenState
     );
   }
 
-  Widget _buildMyRanking(
-      LeaderboardEntry? entry,
-      String username,
-      ) {
+  Widget _buildMyRanking(LeaderboardEntry? entry, String username) {
     final hasRanking = entry != null;
 
-    final color = hasRanking
-        ? _rankColor(entry.rank)
-        : _muted;
+    final color = hasRanking ? _rankColor(entry.rank) : _muted;
 
     return _RankingPanel(
       highlighted: true,
       child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'REGISTO INDIVIDUAL',
@@ -282,33 +247,22 @@ class _LeaderboardScreenState
                 height: 48,
                 decoration: BoxDecoration(
                   color: const Color(0xFF30271C),
-                  borderRadius:
-                  BorderRadius.circular(4),
-                  border: Border.all(
-                    color: _gold.withValues(
-                      alpha: 0.6,
-                    ),
-                  ),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: _gold.withValues(alpha: 0.6)),
                 ),
-                child: const Icon(
-                  Icons.badge_outlined,
-                  color: _gold,
-                  size: 28,
-                ),
+                child: const Icon(Icons.badge_outlined, color: _gold, size: 28),
               ),
 
               const SizedBox(width: 12),
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       username,
                       maxLines: 1,
-                      overflow:
-                      TextOverflow.ellipsis,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: _cream,
                         fontSize: 17,
@@ -341,9 +295,7 @@ class _LeaderboardScreenState
           const SizedBox(height: 8),
 
           Text(
-            hasRanking
-                ? '${entry.rank}.º LUGAR'
-                : 'SEM CLASSIFICAÇÃO',
+            hasRanking ? '${entry.rank}.º LUGAR' : 'SEM CLASSIFICAÇÃO',
             style: TextStyle(
               color: color,
               fontSize: 20,
@@ -370,9 +322,7 @@ class _LeaderboardScreenState
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              hasRanking
-                  ? '${entry.bestScore} PTS'
-                  : '— PTS',
+              hasRanking ? '${entry.bestScore} PTS' : '— PTS',
               style: const TextStyle(
                 color: _gold,
                 fontSize: 24,
@@ -387,12 +337,8 @@ class _LeaderboardScreenState
 
             const Text(
               'Conclui um turno com pontuação '
-                  'registada para entrares no ranking.',
-              style: TextStyle(
-                color: _muted,
-                fontSize: 11,
-                height: 1.4,
-              ),
+              'registada para entrares no ranking.',
+              style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
             ),
           ],
         ],
@@ -403,18 +349,12 @@ class _LeaderboardScreenState
   Widget _buildEmptyState() {
     return const _RankingPanel(
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          vertical: 16,
-        ),
+        padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.assignment_outlined,
-                color: _muted,
-                size: 38,
-              ),
+              Icon(Icons.assignment_outlined, color: _muted, size: 38),
 
               SizedBox(height: 12),
 
@@ -434,12 +374,9 @@ class _LeaderboardScreenState
 
               Text(
                 'Sobrevive ao turno e conquista '
-                    'o teu lugar.',
+                'o teu lugar.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: _muted, fontSize: 12),
               ),
             ],
           ),
@@ -456,10 +393,7 @@ class _LeaderboardScreenState
           SizedBox(
             width: 30,
             height: 30,
-            child: CircularProgressIndicator(
-              color: _gold,
-              strokeWidth: 2,
-            ),
+            child: CircularProgressIndicator(color: _gold, strokeWidth: 2),
           ),
 
           SizedBox(height: 16),
@@ -486,11 +420,7 @@ class _LeaderboardScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.warning_amber_rounded,
-              color: _red,
-              size: 40,
-            ),
+            const Icon(Icons.warning_amber_rounded, color: _red, size: 40),
 
             const SizedBox(height: 12),
 
@@ -509,12 +439,9 @@ class _LeaderboardScreenState
 
             const Text(
               'Não foi possível carregar o ranking.\n'
-                  'Verifica a ligação à Internet.',
+              'Verifica a ligação à Internet.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _muted,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: _muted, fontSize: 12),
             ),
 
             const SizedBox(height: 16),
@@ -522,14 +449,10 @@ class _LeaderboardScreenState
             OutlinedButton.icon(
               onPressed: _refresh,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text(
-                'TENTAR NOVAMENTE',
-              ),
+              label: const Text('TENTAR NOVAMENTE'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _gold,
-                side: const BorderSide(
-                  color: _gold,
-                ),
+                side: const BorderSide(color: _gold),
               ),
             ),
           ],
@@ -543,9 +466,16 @@ class _LeaderboardScreenState
     required String? myId,
     required String username,
   }) {
-    final rankedEntries =
-    List<LeaderboardEntry>.of(entries)
-      ..sort((a, b) => a.rank.compareTo(b.rank));
+    final rankedEntries = List<LeaderboardEntry>.of(entries)
+      ..sort((a, b) {
+        final comparison = a.rank.compareTo(b.rank);
+
+        if (comparison != 0) {
+          return comparison;
+        }
+
+        return a.playerId.compareTo(b.playerId);
+      });
 
     LeaderboardEntry? myEntry;
 
@@ -556,41 +486,29 @@ class _LeaderboardScreenState
       }
     }
 
+    final topEntries = rankedEntries.take(10).toList();
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wideLayout =
-            constraints.maxWidth >= 650;
+        final wideLayout = constraints.maxWidth >= 650;
 
-        final padding =
-        wideLayout ? 20.0 : 16.0;
+        final padding = wideLayout ? 20.0 : 16.0;
 
         final podium = Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildSectionTitle(
-              'MELHORES FUNCIONÁRIOS',
-            ),
+            _buildSectionTitle('MELHORES FUNCIONÁRIOS'),
 
-            _buildPodium(
-              rankedEntries,
-              myId,
-            ),
+            _buildPodium(topEntries, myId),
           ],
         );
 
         final myRanking = Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildSectionTitle(
-              'A TUA CLASSIFICAÇÃO',
-            ),
+            _buildSectionTitle('A TUA CLASSIFICAÇÃO'),
 
-            _buildMyRanking(
-              myEntry,
-              username,
-            ),
+            _buildMyRanking(myEntry, username),
           ],
         );
 
@@ -599,37 +517,23 @@ class _LeaderboardScreenState
           color: _gold,
           backgroundColor: _panelColor,
           child: CustomScrollView(
-            physics:
-            const AlwaysScrollableScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  padding,
-                  padding,
-                  padding,
-                  0,
-                ),
+                padding: EdgeInsets.fromLTRB(padding, padding, padding, 0),
                 sliver: SliverToBoxAdapter(
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (wideLayout)
                         Row(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              flex: 3,
-                              child: podium,
-                            ),
+                            Expanded(flex: 3, child: podium),
 
                             const SizedBox(width: 18),
 
-                            Expanded(
-                              flex: 2,
-                              child: myRanking,
-                            ),
+                            Expanded(flex: 2, child: myRanking),
                           ],
                         )
                       else ...[
@@ -642,19 +546,14 @@ class _LeaderboardScreenState
 
                       const SizedBox(height: 20),
 
-                      _buildSectionTitle(
-                        'QUADRO DE DESEMPENHO',
-                      ),
+                      _buildSectionTitle('TOP 10 - QUADRO DE DESEMPENHO'),
 
-                      if (rankedEntries.isNotEmpty)
+                      if (topEntries.isNotEmpty)
                         Padding(
-                          padding:
-                          const EdgeInsets.only(
-                            bottom: 12,
-                          ),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            '${rankedEntries.length} '
-                                'FUNCIONÁRIO(S) CLASSIFICADO(S)',
+                            '${topEntries.length} '
+                            'FUNCIONÁRIO(S) CLASSIFICADO(S)',
                             style: const TextStyle(
                               color: _muted,
                               fontSize: 10,
@@ -664,38 +563,27 @@ class _LeaderboardScreenState
                           ),
                         ),
 
-                      if (rankedEntries.isEmpty)
-                        _buildEmptyState(),
+                      if (topEntries.isEmpty) _buildEmptyState(),
                     ],
                   ),
                 ),
               ),
 
-              if (rankedEntries.isNotEmpty)
+              if (topEntries.isNotEmpty)
                 SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: padding,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: padding),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                        final entry =
-                        rankedEntries[index];
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final entry = topEntries[index];
 
-                        return Padding(
-                          padding:
-                          const EdgeInsets.only(
-                            bottom: 8,
-                          ),
-                          child: _LeaderboardRow(
-                            entry: entry,
-                            isMe:
-                            entry.playerId == myId,
-                          ),
-                        );
-                      },
-                      childCount: rankedEntries.length,
-                    ),
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _LeaderboardRow(
+                          entry: entry,
+                          isMe: entry.playerId == myId,
+                        ),
+                      );
+                    }, childCount: topEntries.length),
                   ),
                 ),
 
@@ -704,15 +592,13 @@ class _LeaderboardScreenState
                   padding: EdgeInsets.all(padding),
                   child: const Column(
                     children: [
-                      Divider(
-                        color: _borderColor,
-                      ),
+                      Divider(color: _borderColor),
 
                       SizedBox(height: 8),
 
                       Text(
                         'DOCUMENTO INTERNO · '
-                            'DESEMPENHO OPERACIONAL',
+                        'DESEMPENHO OPERACIONAL',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: _muted,
@@ -734,8 +620,7 @@ class _LeaderboardScreenState
 
   @override
   Widget build(BuildContext context) {
-    final profile =
-        context.watch<AuthProvider>().profile;
+    final profile = context.watch<AuthProvider>().profile;
 
     final myId = profile?.id;
 
@@ -746,20 +631,14 @@ class _LeaderboardScreenState
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF211A28),
-              _background,
-              Color(0xFF09070D),
-            ],
+            colors: [Color(0xFF211A28), _background, Color(0xFF09070D)],
           ),
         ),
         child: SafeArea(
           child: FutureBuilder<List<LeaderboardEntry>>(
             future: _future,
             builder: (context, snap) {
-              final loading =
-                  snap.connectionState ==
-                      ConnectionState.waiting;
+              final loading = snap.connectionState == ConnectionState.waiting;
 
               Widget content;
 
@@ -771,9 +650,7 @@ class _LeaderboardScreenState
                 content = _buildRankingContent(
                   entries: snap.data ?? [],
                   myId: myId,
-                  username:
-                  profile?.username ??
-                      'Funcionário',
+                  username: profile?.username ?? 'Funcionário',
                 );
               }
 
@@ -781,9 +658,7 @@ class _LeaderboardScreenState
                 children: [
                   _buildHeader(loading),
 
-                  Expanded(
-                    child: content,
-                  ),
+                  Expanded(child: content),
                 ],
               );
             },
@@ -809,11 +684,9 @@ class _PodiumPlace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entry =
-    entries.isNotEmpty ? entries.first : null;
+    final entry = entries.isNotEmpty ? entries.first : null;
 
-    final isMe =
-        entry != null && entry.playerId == myId;
+    final isMe = entry != null && entry.playerId == myId;
 
     final color = _rankColor(rank);
 
@@ -837,15 +710,9 @@ class _PodiumPlace extends StatelessWidget {
           width: rank == 1 ? 46 : 38,
           height: rank == 1 ? 46 : 38,
           decoration: BoxDecoration(
-            color: color.withValues(
-              alpha: 0.10,
-            ),
+            color: color.withValues(alpha: 0.10),
             shape: BoxShape.circle,
-            border: Border.all(
-              color: color.withValues(
-                alpha: 0.6,
-              ),
-            ),
+            border: Border.all(color: color.withValues(alpha: 0.6)),
           ),
           child: Icon(
             rank == 1
@@ -868,9 +735,7 @@ class _PodiumPlace extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: entry == null
-                ? _muted
-                : _cream,
+            color: entry == null ? _muted : _cream,
             fontSize: 10,
             fontFamily: 'monospace',
             fontWeight: FontWeight.bold,
@@ -882,9 +747,7 @@ class _PodiumPlace extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            entry == null
-                ? '— PTS'
-                : '${entry.bestScore} PTS',
+            entry == null ? '— PTS' : '${entry.bestScore} PTS',
             style: TextStyle(
               color: color,
               fontSize: 12,
@@ -898,10 +761,7 @@ class _PodiumPlace extends StatelessWidget {
           Text(
             '+${entries.length - 1} em empate',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 9,
-            ),
+            style: const TextStyle(color: _muted, fontSize: 9),
           ),
 
         const SizedBox(height: 8),
@@ -913,31 +773,17 @@ class _PodiumPlace extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                color.withValues(alpha: 0.20),
-                const Color(0xFF17131B),
-              ],
+              colors: [color.withValues(alpha: 0.20), const Color(0xFF17131B)],
             ),
-            borderRadius:
-            BorderRadius.circular(4),
-            border: Border.all(
-              color: color.withValues(
-                alpha: 0.75,
-              ),
-            ),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color.withValues(alpha: 0.75)),
             boxShadow: [
               if (rank == 1 && entry != null)
-                BoxShadow(
-                  color: _gold.withValues(
-                    alpha: 0.15,
-                  ),
-                  blurRadius: 16,
-                ),
+                BoxShadow(color: _gold.withValues(alpha: 0.15), blurRadius: 16),
             ],
           ),
           child: Column(
-            mainAxisAlignment:
-            MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '$rank.º',
@@ -972,10 +818,7 @@ class _LeaderboardRow extends StatelessWidget {
   final LeaderboardEntry entry;
   final bool isMe;
 
-  const _LeaderboardRow({
-    required this.entry,
-    required this.isMe,
-  });
+  const _LeaderboardRow({required this.entry, required this.isMe});
 
   @override
   Widget build(BuildContext context) {
@@ -990,16 +833,9 @@ class _LeaderboardRow extends StatelessWidget {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: rankColor.withValues(
-                alpha: 0.10,
-              ),
-              borderRadius:
-              BorderRadius.circular(4),
-              border: Border.all(
-                color: rankColor.withValues(
-                  alpha: 0.45,
-                ),
-              ),
+              color: rankColor.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: rankColor.withValues(alpha: 0.45)),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -1031,14 +867,12 @@ class _LeaderboardRow extends StatelessWidget {
 
           Expanded(
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   entry.username,
                   maxLines: 1,
-                  overflow:
-                  TextOverflow.ellipsis,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: isMe ? _gold : _cream,
                     fontSize: 15,
@@ -1050,9 +884,7 @@ class _LeaderboardRow extends StatelessWidget {
                 const SizedBox(height: 4),
 
                 Text(
-                  isMe
-                      ? 'O TEU REGISTO'
-                      : 'FUNCIONÁRIO CLASSIFICADO',
+                  isMe ? 'O TEU REGISTO' : 'FUNCIONÁRIO CLASSIFICADO',
                   style: TextStyle(
                     color: isMe ? _gold : _muted,
                     fontSize: 9,
@@ -1090,10 +922,7 @@ class _RankingPanel extends StatelessWidget {
   final Widget child;
   final bool highlighted;
 
-  const _RankingPanel({
-    required this.child,
-    this.highlighted = false,
-  });
+  const _RankingPanel({required this.child, this.highlighted = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1101,15 +930,10 @@ class _RankingPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlighted
-            ? const Color(0xFF27201F)
-            : _panelColor,
-        borderRadius:
-        BorderRadius.circular(5),
+        color: highlighted ? const Color(0xFF27201F) : _panelColor,
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(
-          color: highlighted
-              ? _gold.withValues(alpha: 0.75)
-              : _borderColor,
+          color: highlighted ? _gold.withValues(alpha: 0.75) : _borderColor,
         ),
       ),
       child: child,
@@ -1141,23 +965,11 @@ class _HeaderButton extends StatelessWidget {
           backgroundColor: _panelColor,
           padding: EdgeInsets.zero,
           minimumSize: Size.zero,
-          tapTargetSize:
-          MaterialTapTargetSize.shrinkWrap,
-          side: const BorderSide(
-            color: _borderColor,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius:
-            BorderRadius.circular(4),
-          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          side: const BorderSide(color: _borderColor),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
-        child: Tooltip(
-          message: tooltip,
-          child: Icon(
-            icon,
-            size: 22,
-          ),
-        ),
+        child: Tooltip(message: tooltip, child: Icon(icon, size: 22)),
       ),
     );
   }
