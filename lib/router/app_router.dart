@@ -15,7 +15,9 @@ import '../screens/leaderboard_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/night_selection_screen.dart';
 import '../screens/character_selection_screen.dart';
-import '../screens/game_screen.dart';
+import '../screens/configured_game_screen.dart';
+import '../screens/admin_scores_screen.dart';
+import '../screens/admin_game_settings_screen.dart';
 
 GoRouter createRouter(AuthProvider auth) {
   const publicRoutes = ['/login', '/register', '/forgot', '/reset-password'];
@@ -112,7 +114,7 @@ GoRouter createRouter(AuthProvider auth) {
         builder: (_, state) {
           final data = state.extra as Map<String, dynamic>;
 
-          return GameScreen(
+          return ConfiguredGameScreen(
             characterAsset: data['characterAsset'] as String,
             nightId: data['nightId'] as int,
             nightNumber: data['nightNumber'] as int,
@@ -129,6 +131,34 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(
         path: '/admin/users',
         builder: (_, _) => const AdminUsersScreen(),
+      ),
+
+      GoRoute(
+        path: '/admin/scores',
+        redirect: (_, _) async {
+          final allowed = await auth.verifyAdminTestAccess();
+
+          if (!allowed) {
+            return auth.isLoggedIn ? '/menu' : '/login';
+          }
+
+          return null;
+        },
+        builder: (_, _) => const AdminScoresScreen(),
+      ),
+
+      GoRoute(
+        path: '/admin/game-settings',
+        redirect: (_, _) async {
+          final allowed = await auth.verifyAdminTestAccess();
+
+          if (!allowed) {
+            return auth.isLoggedIn ? '/menu' : '/login';
+          }
+
+          return null;
+        },
+        builder: (_, _) => const AdminGameSettingsScreen(),
       ),
 
       // MODO DE TESTE EXCLUSIVO PARA ADMINISTRADORES
@@ -156,7 +186,7 @@ GoRouter createRouter(AuthProvider auth) {
         builder: (_, state) {
           final config = state.extra as AdminTestConfig;
 
-          return GameScreen(
+          return ConfiguredGameScreen(
             characterAsset: config.characterAsset,
             nightNumber: config.nightNumber,
             testConfig: config,

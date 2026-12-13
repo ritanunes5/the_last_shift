@@ -14,12 +14,14 @@ import '../services/game_result_service.dart';
 import '../services/menu_audio_service.dart';
 import 'security_cameras_screen.dart';
 import 'night_task_screen.dart';
+import '../game/game_balance_settings.dart';
 
 class GameScreen extends StatefulWidget {
   final String characterAsset;
   final int nightId;
   final int nightNumber;
   final AdminTestConfig? testConfig;
+  final GameBalanceSettings balanceSettings;
 
   const GameScreen({
     super.key,
@@ -27,6 +29,7 @@ class GameScreen extends StatefulWidget {
     this.nightId = 1,
     this.nightNumber = 1,
     this.testConfig,
+    this.balanceSettings = const GameBalanceSettings(),
   });
 
   @override
@@ -219,6 +222,9 @@ class _GameScreenState extends State<GameScreen>
       unlimitedTime: widget.testConfig?.unlimitedTime ?? false,
     );
     _difficulty = NightDifficulty.forNight(widget.nightNumber);
+    _difficulty = widget.balanceSettings.applyTo(
+      NightDifficulty.forNight(widget.nightNumber),
+    );
 
     _powerSystem = PowerSystem(
       consumptionMultiplier: _difficulty.energyMultiplier,
