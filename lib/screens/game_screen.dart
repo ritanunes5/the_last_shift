@@ -13,7 +13,7 @@ import '../game/power_system.dart';
 import '../game/night_difficulty.dart';
 import '../game/admin_test_config.dart';
 import '../services/game_result_service.dart';
-import '../services/menu_audio_service.dart';
+import '../services/game_audio_service.dart';
 import 'security_cameras_screen.dart';
 import 'night_task_screen.dart';
 import '../game/game_balance_settings.dart';
@@ -51,9 +51,7 @@ class _GameScreenState extends State<GameScreen>
 
   final GameResultService _resultService = GameResultService();
 
-  final MenuAudioService _freddyAudio = MenuAudioService(
-    ambienceEnabled: false,
-  );
+  final GameAudioService _gameAudio = GameAudioService();
   late String _matchId;
   bool _resultSaving = false;
   bool _resultSaved = false;
@@ -180,7 +178,7 @@ class _GameScreenState extends State<GameScreen>
       );
     }
 
-    unawaited(_freddyAudio.playFreddyLaugh(level: level, volume: volume));
+    unawaited(_gameAudio.playFreddyLaugh(level: level, volume: volume));
   }
 
   TheLastShiftGame _createGame() {
@@ -252,7 +250,7 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         if (_appIsActive && !_isPaused && !_hasEnded) {
-          unawaited(_freddyAudio.setActive(true));
+          unawaited(_gameAudio.setActive(true));
           _nightTimer.start();
         }
       }
@@ -261,6 +259,11 @@ class _GameScreenState extends State<GameScreen>
 
   void _syncEmergencyLights() {
     game.setEmergencyLights(_powerSystem.emergencyLightsOn);
+
+    _gameAudio.updatePowerState(
+      hasPower: _powerSystem.hasPower,
+      camerasOpen: _powerSystem.camerasOpen,
+    );
   }
 
   void _toggleFlashlight() {
@@ -277,13 +280,13 @@ class _GameScreenState extends State<GameScreen>
 
     if (!_appIsActive) {
       game.stopMoving();
-      unawaited(_freddyAudio.suspend());
+      unawaited(_gameAudio.suspend());
       _nightTimer.pause();
       return;
     }
 
     if (!_isPaused && !_hasEnded) {
-      unawaited(_freddyAudio.setActive(true));
+      unawaited(_gameAudio.setActive(true));
       _nightTimer.resume();
     }
   }
@@ -307,7 +310,7 @@ class _GameScreenState extends State<GameScreen>
 
     if (!_nightTimer.isFinished) return;
 
-    unawaited(_freddyAudio.suspend());
+    unawaited(_gameAudio.suspend());
 
     game.stopMoving();
     game.player?.setMotion(0, 0);
@@ -777,7 +780,7 @@ class _GameScreenState extends State<GameScreen>
   void _handlePlayerCaught(AnimatronicType type) {
     if (!mounted || _hasEnded) return;
 
-    unawaited(_freddyAudio.suspend());
+    unawaited(_gameAudio.playJumpscare(type));
     _nightTimer.pause();
 
     game.stopMoving();
@@ -799,6 +802,8 @@ class _GameScreenState extends State<GameScreen>
 
     _jumpscareTimer = Timer(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
+
+      unawaited(_gameAudio.suspend());
 
       setState(() {
         _showJumpscare = false;
@@ -856,7 +861,7 @@ class _GameScreenState extends State<GameScreen>
       _isPaused = true;
     });
 
-    unawaited(_freddyAudio.suspend());
+    unawaited(_gameAudio.suspend());
     _nightTimer.pause();
   }
 
@@ -873,7 +878,7 @@ class _GameScreenState extends State<GameScreen>
     });
 
     if (_appIsActive) {
-      unawaited(_freddyAudio.setActive(true));
+      unawaited(_gameAudio.setActive(true));
       _nightTimer.resume();
     }
   }
@@ -949,7 +954,7 @@ class _GameScreenState extends State<GameScreen>
     _jumpscareTimer?.cancel();
     _lastPowerSecond = 0;
 
-    unawaited(_freddyAudio.suspend());
+    unawaited(_gameAudio.suspend());
     _nightTimer.reset();
     _powerSystem.reset();
     _roomFade.reset();
@@ -980,7 +985,7 @@ class _GameScreenState extends State<GameScreen>
     });
 
     if (_appIsActive) {
-      unawaited(_freddyAudio.setActive(true));
+      unawaited(_gameAudio.setActive(true));
       _nightTimer.start();
     }
   }
@@ -1054,7 +1059,7 @@ class _GameScreenState extends State<GameScreen>
 
     if (!mounted) return;
 
-    unawaited(_freddyAudio.suspend());
+    unawaited(_gameAudio.suspend());
     _nightTimer.pause();
     _powerSystem.setCamerasOpen(false);
 
@@ -1080,7 +1085,7 @@ class _GameScreenState extends State<GameScreen>
 
     _jumpscareTimer?.cancel();
     _roomFade.dispose();
-    unawaited(_freddyAudio.dispose());
+    unawaited(_gameAudio.dispose());
 
     super.dispose();
   }
