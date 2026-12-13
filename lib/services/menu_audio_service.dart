@@ -1,8 +1,11 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MenuAudioService {
-  MenuAudioService({this.ambienceEnabled = true});
+  MenuAudioService({this.ambienceEnabled = true}) {
+    _mutedPreference.addListener(_onMuteChanged);
+  }
 
   final bool ambienceEnabled;
 
@@ -13,7 +16,33 @@ class MenuAudioService {
   static const double clickVolume = 0.50;
   static const double startVolume = 0.65;
 
-  static bool _isMuted = false;
+  static const String _muteKey = 'audio_muted';
+
+  static final ValueNotifier<bool> _mutedPreference = ValueNotifier<bool>(
+    false,
+  );
+
+  static ValueListenable<bool> get mutedListenable => _mutedPreference;
+
+  static bool get _isMuted => _mutedPreference.value;
+
+  static Future<void> loadPreferences() async {
+    try {
+      final preferences = SharedPreferencesAsync();
+
+      _mutedPreference.value = await preferences.getBool(_muteKey) ?? false;
+    } catch (error) {
+      debugPrint('Erro ao carregar preferencias de audio: $error');
+    }
+  }
+
+  static Future<void> saveMutedPreference(bool muted) async {
+    final preferences = SharedPreferencesAsync();
+
+    await preferences.setBool(_muteKey, muted);
+
+    _mutedPreference.value = muted;
+  }
 
   bool _isActive = false;
   bool _ambienceStarted = false;
@@ -35,6 +64,20 @@ class MenuAudioService {
     });
 
     return _pending;
+  }
+
+  void _onMuteChanged() {
+    if (_isDisposed) return;
+
+    _enqueue(() async {
+      if (_isDisposed) return;
+
+      if (_isMuted) {
+        await _effectsPlayer.stop();
+      }
+
+      await _syncAmbience();
+    });
   }
 
   Future<void> setActive(bool active) {
@@ -83,20 +126,15 @@ class MenuAudioService {
     return setActive(false);
   }
 
-  Future<void> setMuted(bool muted) {
-    if (_isDisposed) return Future<void>.value();
+  Future<void> setMuted(bool muted) async {
+    if (_isDisposed) return;
 
-    _isMuted = muted;
-
-    return _enqueue(() async {
-      if (_isDisposed) return;
-
-      if (_isMuted) {
-        await _effectsPlayer.stop();
-      }
-
-      await _syncAmbience();
-    });
+    try {
+      await saveMutedPreference(muted);
+      await _pending;
+    } catch (error) {
+      debugPrint('Erro ao guardar preferencias de audio: $error');
+    }
   }
 
   Future<void> toggleMute() {
@@ -155,6 +193,8 @@ class MenuAudioService {
 
   Future<void> dispose() {
     if (_isDisposed) return _pending;
+
+    _mutedPreference.removeListener(_onMuteChanged);
 
     _isDisposed = true;
     _isActive = false;

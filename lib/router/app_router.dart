@@ -19,6 +19,8 @@ import '../screens/configured_game_screen.dart';
 import '../screens/admin_scores_screen.dart';
 import '../screens/admin_game_settings_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/settings_screen.dart';
+import '../screens/about_screen.dart';
 import '../screens/admin_notifications_screen.dart';
 
 GoRouter createRouter(AuthProvider auth) {
@@ -68,6 +70,9 @@ GoRouter createRouter(AuthProvider auth) {
       return null;
     },
     routes: [
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+
+      GoRoute(path: '/about', builder: (_, _) => const AboutScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
 
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),

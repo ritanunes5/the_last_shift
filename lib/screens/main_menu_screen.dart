@@ -40,6 +40,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
     _audio = MenuAudioService();
 
+    MenuAudioService.mutedListenable.addListener(_onSoundPreferenceChanged);
+
     _unreadNotifications = _notificationService.watchUnreadCount();
 
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
@@ -163,6 +165,12 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     }
   }
 
+  void _onSoundPreferenceChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   void _toggleSound() {
     if (_openingPage || !_appIsActive) return;
 
@@ -245,6 +253,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     _menuRoute?.secondaryAnimation?.removeStatusListener(
       _onRouteAnimationChanged,
     );
+
+    MenuAudioService.mutedListenable.removeListener(_onSoundPreferenceChanged);
 
     unawaited(_audio.dispose());
 
@@ -490,6 +500,26 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                   ),
                 );
               },
+            ),
+          ),
+
+          Positioned(
+            top: 16,
+            right: 136,
+            child: SafeArea(
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  onPressed: () => _openPage('/settings'),
+                  tooltip: 'Definicoes',
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    color: _gold,
+                    size: 25,
+                  ),
+                ),
+              ),
             ),
           ),
 

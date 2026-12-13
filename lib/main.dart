@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -8,11 +7,14 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'env.dart';
+import 'services/menu_audio_service.dart';
 import 'providers/auth_provider.dart';
 import 'router/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await MenuAudioService.loadPreferences();
 
   await Supabase.initialize(
     url: Env.supabaseUrl,
@@ -41,35 +43,30 @@ Future<void> main() async {
 class TheLastShiftApp extends StatefulWidget {
   final AuthProvider auth;
 
-  const TheLastShiftApp({
-    super.key,
-    required this.auth,
-  });
+  const TheLastShiftApp({super.key, required this.auth});
 
   @override
-  State<TheLastShiftApp> createState() =>
-      _TheLastShiftAppState();
+  State<TheLastShiftApp> createState() => _TheLastShiftAppState();
 }
 
-class _TheLastShiftAppState
-    extends State<TheLastShiftApp>
+class _TheLastShiftAppState extends State<TheLastShiftApp>
     with WidgetsBindingObserver {
-
-  static const MethodChannel _immersiveChannel =
-  MethodChannel('the_last_shift/immersive');
+  static const MethodChannel _immersiveChannel = MethodChannel(
+    'the_last_shift/immersive',
+  );
 
   Timer? _keyboardRestoreTimer;
 
   bool _keyboardWasVisible = false;
 
   bool get _isAndroid =>
-      !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  bool get _isKeyboardVisible =>
-      WidgetsBinding.instance.platformDispatcher.views.any(
-            (view) => view.viewInsets.bottom > 0,
-      );
+  bool get _isKeyboardVisible => WidgetsBinding
+      .instance
+      .platformDispatcher
+      .views
+      .any((view) => view.viewInsets.bottom > 0);
 
   @override
   void initState() {
@@ -85,26 +82,18 @@ class _TheLastShiftAppState
       return;
     }
 
-    final lifecycle =
-        WidgetsBinding.instance.lifecycleState;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
 
-    if (lifecycle != null &&
-        lifecycle != AppLifecycleState.resumed) {
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
       return;
     }
 
     try {
-      await _immersiveChannel.invokeMethod<void>(
-        'enableImmersive',
-      );
+      await _immersiveChannel.invokeMethod<void>('enableImmersive');
     } on PlatformException catch (error) {
-      debugPrint(
-        'Erro ao recuperar modo imersivo: ${error.message}',
-      );
+      debugPrint('Erro ao recuperar modo imersivo: ${error.message}');
     } on MissingPluginException catch (error) {
-      debugPrint(
-        'Canal imersivo indisponível: $error',
-      );
+      debugPrint('Canal imersivo indisponível: $error');
     }
   }
 
@@ -123,12 +112,9 @@ class _TheLastShiftAppState
     if (_keyboardWasVisible && !keyboardVisible) {
       _keyboardRestoreTimer?.cancel();
 
-      _keyboardRestoreTimer = Timer(
-        const Duration(milliseconds: 1100),
-            () {
-          unawaited(_restoreImmersiveMode());
-        },
-      );
+      _keyboardRestoreTimer = Timer(const Duration(milliseconds: 1100), () {
+        unawaited(_restoreImmersiveMode());
+      });
     }
 
     _keyboardWasVisible = keyboardVisible;
