@@ -8,7 +8,10 @@ import '../game/the_last_shift_game.dart';
 import '../game/animatronic.dart';
 import '../game/night_timer.dart';
 import '../game/power_system.dart';
+import '../game/night_difficulty.dart';
+import '../game/admin_test_config.dart';
 import '../services/game_result_service.dart';
+import '../services/menu_audio_service.dart';
 import 'security_cameras_screen.dart';
 import 'night_task_screen.dart';
 
@@ -16,12 +19,14 @@ class GameScreen extends StatefulWidget {
   final String characterAsset;
   final int nightId;
   final int nightNumber;
+  final AdminTestConfig? testConfig;
 
   const GameScreen({
     super.key,
     required this.characterAsset,
     this.nightId = 1,
     this.nightNumber = 1,
+    this.testConfig,
   });
 
   @override
@@ -37,8 +42,13 @@ class _GameScreenState extends State<GameScreen>
   late final Listenable _hudUpdates;
 
   int _lastPowerSecond = 0;
+  late final NightDifficulty _difficulty;
 
   final GameResultService _resultService = GameResultService();
+
+  final MenuAudioService _freddyAudio = MenuAudioService(
+    ambienceEnabled: false,
+  );
   late String _matchId;
   bool _resultSaving = false;
   bool _resultSaved = false;
@@ -131,10 +141,50 @@ class _GameScreenState extends State<GameScreen>
       !_areCamerasOpen &&
       !_hasEnded;
 
+  void _playFreddyLaugh(GameRoom freddyRoom) {
+    if (!mounted ||
+        !_appIsActive ||
+        _isPaused ||
+        _hasEnded ||
+        (widget.testConfig == null && widget.nightNumber != 3)) {
+      return;
+    }
+
+    final distance = (freddyRoom.index - game.currentRoom.index).abs();
+
+    final int level;
+    final double volume;
+
+    if (distance == 0) {
+      level = 3;
+      volume = 0.85;
+    } else if (distance == 1) {
+      level = 2;
+      volume = 0.50;
+    } else {
+      level = 1;
+      volume = 0.25;
+    }
+
+    if (widget.testConfig?.debugLogs == true) {
+      debugPrint(
+        '[TESTE FREDDY] '
+        'Sala Freddy: ${freddyRoom.name} | '
+        'Sala jogador: ${game.currentRoom.name} | '
+        'Riso: $level | Volume: ${(volume * 100).round()}%',
+      );
+    }
+
+    unawaited(_freddyAudio.playFreddyLaugh(level: level, volume: volume));
+  }
+
   TheLastShiftGame _createGame() {
     return TheLastShiftGame(
       characterAsset: widget.characterAsset,
+      difficulty: _difficulty,
+      testConfig: widget.testConfig,
       onPlayerCaught: _handlePlayerCaught,
+      onFreddyLaugh: _playFreddyLaugh,
       onExitProximityChanged: (nearby) {
         if (!mounted || _isNearExit == nearby) return;
 
@@ -165,8 +215,14 @@ class _GameScreenState extends State<GameScreen>
       reverseDuration: const Duration(milliseconds: 350),
     );
 
-    _nightTimer = NightTimer();
-    _powerSystem = PowerSystem();
+    _nightTimer = NightTimer(
+      unlimitedTime: widget.testConfig?.unlimitedTime ?? false,
+    );
+    _difficulty = NightDifficulty.forNight(widget.nightNumber);
+
+    _powerSystem = PowerSystem(
+      consumptionMultiplier: _difficulty.energyMultiplier,
+    );
 
     _hudUpdates = Listenable.merge([_nightTimer, _powerSystem]);
 
@@ -188,6 +244,7 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         if (_appIsActive && !_isPaused && !_hasEnded) {
+          unawaited(_freddyAudio.setActive(true));
           _nightTimer.start();
         }
       }
@@ -212,11 +269,13 @@ class _GameScreenState extends State<GameScreen>
 
     if (!_appIsActive) {
       game.stopMoving();
+      unawaited(_freddyAudio.suspend());
       _nightTimer.pause();
       return;
     }
 
     if (!_isPaused && !_hasEnded) {
+      unawaited(_freddyAudio.setActive(true));
       _nightTimer.resume();
     }
   }
@@ -230,7 +289,7 @@ class _GameScreenState extends State<GameScreen>
 
     _lastPowerSecond = elapsedSeconds;
 
-    if (deltaSeconds > 0) {
+    if (deltaSeconds > 0 && widget.testConfig?.infiniteEnergy != true) {
       _powerSystem.update(deltaSeconds.toDouble());
     }
 
@@ -239,6 +298,8 @@ class _GameScreenState extends State<GameScreen>
     }
 
     if (!_nightTimer.isFinished) return;
+
+    unawaited(_freddyAudio.suspend());
 
     game.stopMoving();
     game.player?.setMotion(0, 0);
@@ -257,6 +318,17 @@ class _GameScreenState extends State<GameScreen>
 
   // O UUID e os dados permanecem iguais em todas as tentativas de envio.
   Future<void> _saveGameResult() async {
+    if (widget.testConfig != null) {
+      if (mounted) {
+        setState(() {
+          _resultSaved = true;
+          _resultSaving = false;
+          _resultFailed = false;
+        });
+      }
+
+      return;
+    }
     if (!mounted || !_hasEnded || _resultSaving || _resultSaved) {
       return;
     }
@@ -299,7 +371,7 @@ class _GameScreenState extends State<GameScreen>
 
   // Evita abandonar inadvertidamente um resultado ainda não confirmado.
   Future<bool> _canLeaveResult() async {
-    if (!_hasEnded || _resultSaved) return true;
+    if (widget.testConfig != null || !_hasEnded || _resultSaved) return true;
     if (_resultSaving) return false;
 
     return _showConfirmation(
@@ -312,6 +384,31 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Widget _buildResultSummary() {
+    if (widget.testConfig != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'PARTIDA DE TESTE',
+            style: TextStyle(
+              color: Color(0xFFE0B34C),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$_taskScore PTS',
+            style: const TextStyle(color: Colors.white, fontSize: 25),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Resultado nao registado no Supabase.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
+      );
+    }
     final bonus = _taskBonuses.values.fold<int>(0, (sum, value) => sum + value);
     return Container(
       width: double.infinity,
@@ -637,6 +734,7 @@ class _GameScreenState extends State<GameScreen>
   void _handlePlayerCaught(AnimatronicType type) {
     if (!mounted || _hasEnded) return;
 
+    unawaited(_freddyAudio.suspend());
     _nightTimer.pause();
 
     game.stopMoving();
@@ -715,6 +813,7 @@ class _GameScreenState extends State<GameScreen>
       _isPaused = true;
     });
 
+    unawaited(_freddyAudio.suspend());
     _nightTimer.pause();
   }
 
@@ -731,6 +830,7 @@ class _GameScreenState extends State<GameScreen>
     });
 
     if (_appIsActive) {
+      unawaited(_freddyAudio.setActive(true));
       _nightTimer.resume();
     }
   }
@@ -806,6 +906,7 @@ class _GameScreenState extends State<GameScreen>
     _jumpscareTimer?.cancel();
     _lastPowerSecond = 0;
 
+    unawaited(_freddyAudio.suspend());
     _nightTimer.reset();
     _powerSystem.reset();
     _roomFade.reset();
@@ -836,6 +937,7 @@ class _GameScreenState extends State<GameScreen>
     });
 
     if (_appIsActive) {
+      unawaited(_freddyAudio.setActive(true));
       _nightTimer.start();
     }
   }
@@ -909,13 +1011,14 @@ class _GameScreenState extends State<GameScreen>
 
     if (!mounted) return;
 
+    unawaited(_freddyAudio.suspend());
     _nightTimer.pause();
     _powerSystem.setCamerasOpen(false);
 
     game.stopMoving();
     game.pauseEngine();
 
-    context.go('/menu');
+    context.go(widget.testConfig == null ? '/menu' : '/admin/test');
   }
 
   @override
@@ -934,6 +1037,7 @@ class _GameScreenState extends State<GameScreen>
 
     _jumpscareTimer?.cancel();
     _roomFade.dispose();
+    unawaited(_freddyAudio.dispose());
 
     super.dispose();
   }
@@ -1061,7 +1165,7 @@ class _GameScreenState extends State<GameScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'NOITE ${widget.nightNumber}',
+            '${widget.testConfig == null ? "NOITE" : "TESTE"} ${widget.nightNumber}',
             style: TextStyle(
               color: clockColor,
               fontSize: 10,
@@ -1221,7 +1325,7 @@ class _GameScreenState extends State<GameScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'NOITE ${widget.nightNumber}',
+                  '${widget.testConfig == null ? "NOITE" : "TESTE"} ${widget.nightNumber}',
                   style: const TextStyle(
                     color: Color(0xFF91C99B),
                     fontWeight: FontWeight.bold,

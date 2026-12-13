@@ -6,8 +6,11 @@ class NightTimer extends ChangeNotifier {
   static const int secondsPerGameHour = 60;
   static const int totalGameHours = 6;
 
-  static const int totalSeconds =
-      secondsPerGameHour * totalGameHours;
+  static const int totalSeconds = secondsPerGameHour * totalGameHours;
+
+  final bool unlimitedTime;
+
+  NightTimer({this.unlimitedTime = false});
 
   final Stopwatch _stopwatch = Stopwatch();
 
@@ -19,27 +22,23 @@ class NightTimer extends ChangeNotifier {
 
   bool get isRunning => _stopwatch.isRunning;
 
-  bool get isFinished =>
-      _elapsedSeconds >= totalSeconds;
+  bool get isFinished => !unlimitedTime && _elapsedSeconds >= totalSeconds;
 
   double get progress =>
-      (_elapsedSeconds / totalSeconds)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      (_elapsedSeconds / totalSeconds).clamp(0.0, 1.0).toDouble();
 
   int get gameMinutes =>
-      (_elapsedSeconds * 60) ~/ secondsPerGameHour;
+      (_elapsedSeconds.clamp(0, totalSeconds).toInt() * 60) ~/
+      secondsPerGameHour;
 
   int get currentHour => gameMinutes ~/ 60;
 
   int get currentMinute => gameMinutes % 60;
 
   String get formattedTime {
-    final hours =
-    currentHour.toString().padLeft(2, '0');
+    final hours = currentHour.toString().padLeft(2, '0');
 
-    final minutes =
-    currentMinute.toString().padLeft(2, '0');
+    final minutes = currentMinute.toString().padLeft(2, '0');
 
     return '$hours:$minutes';
   }
@@ -53,15 +52,16 @@ class NightTimer extends ChangeNotifier {
 
     _timer = Timer.periodic(
       const Duration(milliseconds: 200),
-          (_) => _updateTime(),
+      (_) => _updateTime(),
     );
   }
 
   void _updateTime() {
-    final newElapsedSeconds = _stopwatch
-        .elapsed.inSeconds
-        .clamp(0, totalSeconds)
-        .toInt();
+    final actualElapsedSeconds = _stopwatch.elapsed.inSeconds;
+
+    final newElapsedSeconds = unlimitedTime
+        ? actualElapsedSeconds
+        : actualElapsedSeconds.clamp(0, totalSeconds).toInt();
 
     if (newElapsedSeconds == _elapsedSeconds) {
       return;

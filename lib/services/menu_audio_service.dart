@@ -2,9 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 class MenuAudioService {
-  MenuAudioService({
-    this.ambienceEnabled = true,
-  });
+  MenuAudioService({this.ambienceEnabled = true});
 
   final bool ambienceEnabled;
 
@@ -27,9 +25,7 @@ class MenuAudioService {
   bool get isMuted => _isMuted;
   bool get isPlaying => _isPlaying;
 
-  Future<void> _enqueue(
-      Future<void> Function() action,
-      ) {
+  Future<void> _enqueue(Future<void> Function() action) {
     _pending = _pending.then((_) async {
       try {
         await action();
@@ -64,9 +60,7 @@ class MenuAudioService {
     if (_isPlaying) return;
 
     if (!_ambienceStarted) {
-      await _ambiencePlayer.setReleaseMode(
-        ReleaseMode.loop,
-      );
+      await _ambiencePlayer.setReleaseMode(ReleaseMode.loop);
 
       await _ambiencePlayer.play(
         AssetSource('audio/menu_ambience.wav'),
@@ -110,23 +104,25 @@ class MenuAudioService {
   }
 
   Future<void> playClick() {
+    return _playEffect('audio/menu_click.wav', clickVolume);
+  }
+
+  Future<void> playFreddyLaugh({required int level, required double volume}) {
+    if (level < 1 || level > 3) {
+      return Future<void>.value();
+    }
+
     return _playEffect(
-      'audio/menu_click.wav',
-      clickVolume,
+      'audio/freddy_laugh_$level.mp3',
+      volume.clamp(0.0, 1.0).toDouble(),
     );
   }
 
   Future<void> playStart() {
-    return _playEffect(
-      'audio/menu_start.wav',
-      startVolume,
-    );
+    return _playEffect('audio/menu_start.wav', startVolume);
   }
 
-  Future<void> _playEffect(
-      String asset,
-      double volume,
-      ) {
+  Future<void> _playEffect(String asset, double volume) {
     if (_isMuted || _isDisposed || !_isActive) {
       return Future<void>.value();
     }
@@ -138,14 +134,9 @@ class MenuAudioService {
 
       await _effectsPlayer.stop();
 
-      await _effectsPlayer.setReleaseMode(
-        ReleaseMode.stop,
-      );
+      await _effectsPlayer.setReleaseMode(ReleaseMode.stop);
 
-      await _effectsPlayer.play(
-        AssetSource(asset),
-        volume: volume,
-      );
+      await _effectsPlayer.play(AssetSource(asset), volume: volume);
     });
   }
 

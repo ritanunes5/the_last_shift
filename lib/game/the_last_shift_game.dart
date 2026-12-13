@@ -1,29 +1,35 @@
 import 'dart:math' as math;
 import 'dart:ui';
+
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+
 import 'animatronic.dart';
 import 'animatronic_ai.dart';
 import 'animated_guard.dart';
 import 'lighting_overlay.dart';
+import 'night_difficulty.dart';
+import 'admin_test_config.dart';
 
-enum GameRoom {
-  partyRoom,
-  hallway,
-  securityOffice,
-}
+import 'package:flutter/foundation.dart' show debugPrint;
+
+enum GameRoom { partyRoom, hallway, securityOffice }
 
 class TheLastShiftGame extends FlameGame {
   TheLastShiftGame({
     required this.characterAsset,
+    this.difficulty = NightDifficulty.easy,
+    this.testConfig,
     this.onExitProximityChanged,
     this.onDeskProximityChanged,
     this.onPlayerCaught,
+    this.onFreddyLaugh,
   });
 
   final void Function(bool)? onExitProximityChanged;
   final void Function(bool)? onDeskProximityChanged;
   final void Function(AnimatronicType)? onPlayerCaught;
+  final void Function(GameRoom)? onFreddyLaugh;
 
   GameRoom _currentRoom = GameRoom.partyRoom;
   GameRoom? _exitDestination;
@@ -53,6 +59,8 @@ class TheLastShiftGame extends FlameGame {
   }
 
   final String characterAsset;
+  final NightDifficulty difficulty;
+  final AdminTestConfig? testConfig;
 
   SpriteComponent? background;
   AnimatedGuard? player;
@@ -62,16 +70,7 @@ class TheLastShiftGame extends FlameGame {
 
   bool _playerCaught = false;
 
-  static const List<double> _stagePositions = [
-    0.575, 0.650, 0.725, 0.805,
-  ];
-
-  static const Map<AnimatronicType, double> _activationDelays = {
-    AnimatronicType.bonnie: 120,
-    AnimatronicType.chica: 180,
-    AnimatronicType.freddy: double.infinity,
-    AnimatronicType.foxy: double.infinity,
-  };
+  static const List<double> _stagePositions = [0.575, 0.650, 0.725, 0.805];
 
   final List<AnimatronicDoor<GameRoom>> _aiDoors = [
     AnimatronicDoor(
@@ -209,12 +208,12 @@ class TheLastShiftGame extends FlameGame {
   List<Rect> get obstacles => _activeObstacles
       .map(
         (r) => Rect.fromLTRB(
-      r.left * size.x,
-      r.top * size.y,
-      r.right * size.x,
-      r.bottom * size.y,
-    ),
-  )
+          r.left * size.x,
+          r.top * size.y,
+          r.right * size.x,
+          r.bottom * size.y,
+        ),
+      )
       .toList();
 
   @override
@@ -239,216 +238,329 @@ class TheLastShiftGame extends FlameGame {
 
     _addForeground(backgroundSprite, 0.700, const [
       [
-        Offset(808, 387), Offset(809, 375),
-        Offset(818, 361), Offset(831, 353),
-        Offset(846, 350), Offset(859, 356),
-        Offset(870, 368), Offset(871, 386),
-        Offset(865, 402), Offset(855, 416),
-        Offset(842, 426), Offset(829, 422),
+        Offset(808, 387),
+        Offset(809, 375),
+        Offset(818, 361),
+        Offset(831, 353),
+        Offset(846, 350),
+        Offset(859, 356),
+        Offset(870, 368),
+        Offset(871, 386),
+        Offset(865, 402),
+        Offset(855, 416),
+        Offset(842, 426),
+        Offset(829, 422),
         Offset(818, 410),
       ],
       [
-        Offset(770, 423), Offset(775, 410),
-        Offset(787, 401), Offset(802, 400),
-        Offset(814, 407), Offset(825, 421),
-        Offset(831, 440), Offset(827, 457),
-        Offset(818, 469), Offset(804, 476),
-        Offset(790, 468), Offset(779, 455),
+        Offset(770, 423),
+        Offset(775, 410),
+        Offset(787, 401),
+        Offset(802, 400),
+        Offset(814, 407),
+        Offset(825, 421),
+        Offset(831, 440),
+        Offset(827, 457),
+        Offset(818, 469),
+        Offset(804, 476),
+        Offset(790, 468),
+        Offset(779, 455),
         Offset(771, 440),
       ],
       [
-        Offset(834, 433), Offset(842, 417),
-        Offset(855, 409), Offset(871, 407),
-        Offset(889, 416), Offset(900, 433),
-        Offset(900, 453), Offset(892, 470),
-        Offset(878, 485), Offset(862, 491),
-        Offset(846, 484), Offset(836, 467),
+        Offset(834, 433),
+        Offset(842, 417),
+        Offset(855, 409),
+        Offset(871, 407),
+        Offset(889, 416),
+        Offset(900, 433),
+        Offset(900, 453),
+        Offset(892, 470),
+        Offset(878, 485),
+        Offset(864, 491),
+        Offset(846, 484),
+        Offset(836, 467),
         Offset(832, 447),
       ],
       [
-        Offset(267, 341), Offset(270, 324),
-        Offset(283, 309), Offset(299, 302),
-        Offset(314, 308), Offset(327, 320),
-        Offset(331, 337), Offset(328, 353),
-        Offset(317, 374), Offset(303, 380),
-        Offset(288, 372), Offset(274, 358),
+        Offset(267, 341),
+        Offset(270, 324),
+        Offset(283, 309),
+        Offset(299, 302),
+        Offset(314, 308),
+        Offset(327, 320),
+        Offset(331, 337),
+        Offset(328, 353),
+        Offset(317, 374),
+        Offset(303, 380),
+        Offset(288, 372),
+        Offset(274, 358),
       ],
       [
-        Offset(229, 359), Offset(236, 344),
-        Offset(249, 333), Offset(265, 333),
-        Offset(278, 345), Offset(286, 365),
-        Offset(285, 384), Offset(275, 402),
-        Offset(263, 410), Offset(249, 405),
-        Offset(237, 390), Offset(229, 373),
+        Offset(229, 359),
+        Offset(233, 344),
+        Offset(245, 334),
+        Offset(265, 333),
+        Offset(278, 345),
+        Offset(286, 365),
+        Offset(285, 384),
+        Offset(275, 402),
+        Offset(263, 410),
+        Offset(249, 405),
+        Offset(237, 390),
+        Offset(229, 373),
       ],
       [
-        Offset(294, 386), Offset(302, 370),
-        Offset(317, 364), Offset(331, 368),
-        Offset(343, 380), Offset(351, 396),
-        Offset(348, 413), Offset(339, 427),
-        Offset(323, 441), Offset(310, 438),
-        Offset(300, 424), Offset(294, 406),
+        Offset(294, 386),
+        Offset(302, 370),
+        Offset(317, 364),
+        Offset(331, 368),
+        Offset(343, 380),
+        Offset(351, 396),
+        Offset(348, 413),
+        Offset(339, 427),
+        Offset(323, 441),
+        Offset(310, 438),
+        Offset(300, 424),
+        Offset(294, 406),
       ],
     ]);
 
     _addForeground(backgroundSprite, 0.900, const [
       [
-        Offset(18, 621), Offset(108, 604),
-        Offset(120, 650), Offset(137, 646),
-        Offset(155, 595), Offset(164, 595),
-        Offset(181, 653), Offset(223, 649),
-        Offset(250, 596), Offset(260, 596),
-        Offset(281, 652), Offset(292, 652),
-        Offset(300, 608), Offset(367, 604),
-        Offset(376, 647), Offset(386, 646),
-        Offset(399, 597), Offset(408, 597),
-        Offset(430, 652), Offset(490, 609),
-        Offset(499, 641), Offset(523, 634),
-        Offset(526, 727), Offset(510, 795),
-        Offset(503, 828), Offset(490, 828),
-        Offset(487, 796), Offset(468, 799),
-        Offset(466, 854), Offset(449, 854),
-        Offset(446, 809), Offset(423, 812),
-        Offset(421, 863), Offset(402, 863),
-        Offset(401, 797), Offset(366, 773),
-        Offset(349, 763), Offset(332, 817),
-        Offset(314, 817), Offset(315, 763),
-        Offset(47, 759), Offset(47, 735),
+        Offset(18, 621),
+        Offset(108, 604),
+        Offset(120, 650),
+        Offset(137, 646),
+        Offset(155, 595),
+        Offset(164, 595),
+        Offset(181, 653),
+        Offset(223, 649),
+        Offset(250, 596),
+        Offset(260, 596),
+        Offset(281, 652),
+        Offset(292, 652),
+        Offset(300, 608),
+        Offset(367, 604),
+        Offset(376, 647),
+        Offset(386, 646),
+        Offset(399, 597),
+        Offset(408, 597),
+        Offset(430, 652),
+        Offset(490, 609),
+        Offset(499, 641),
+        Offset(523, 634),
+        Offset(526, 727),
+        Offset(510, 795),
+        Offset(503, 828),
+        Offset(490, 828),
+        Offset(487, 796),
+        Offset(468, 799),
+        Offset(466, 854),
+        Offset(449, 854),
+        Offset(446, 809),
+        Offset(423, 812),
+        Offset(421, 863),
+        Offset(402, 863),
+        Offset(401, 797),
+        Offset(366, 773),
+        Offset(349, 763),
+        Offset(332, 817),
+        Offset(314, 817),
+        Offset(315, 763),
+        Offset(47, 759),
+        Offset(47, 735),
         Offset(29, 733),
       ],
     ]);
 
     _addForeground(backgroundSprite, 0.910, const [
       [
-        Offset(792, 627), Offset(844, 610),
-        Offset(855, 656), Offset(879, 653),
-        Offset(902, 596), Offset(912, 596),
-        Offset(937, 656), Offset(941, 609),
-        Offset(1019, 603), Offset(1027, 641),
-        Offset(1040, 598), Offset(1050, 598),
-        Offset(1068, 650), Offset(1094, 652),
-        Offset(1099, 609), Offset(1196, 604),
-        Offset(1203, 644), Offset(1222, 636),
-        Offset(1219, 728), Offset(1209, 802),
-        Offset(1210, 830), Offset(1195, 830),
-        Offset(1187, 792), Offset(1167, 798),
-        Offset(1162, 845), Offset(1143, 845),
-        Offset(1141, 804), Offset(1119, 793),
-        Offset(1117, 832), Offset(1101, 832),
-        Offset(1096, 770), Offset(1069, 769),
-        Offset(1066, 813), Offset(1052, 813),
-        Offset(1048, 771), Offset(863, 768),
-        Offset(856, 811), Offset(842, 811),
-        Offset(840, 761), Offset(817, 761),
-        Offset(810, 807), Offset(797, 807),
-        Offset(802, 727), Offset(792, 727),
+        Offset(792, 627),
+        Offset(844, 610),
+        Offset(855, 656),
+        Offset(879, 653),
+        Offset(902, 596),
+        Offset(912, 596),
+        Offset(937, 656),
+        Offset(941, 609),
+        Offset(1019, 603),
+        Offset(1027, 641),
+        Offset(1040, 598),
+        Offset(1050, 598),
+        Offset(1068, 650),
+        Offset(1094, 652),
+        Offset(1099, 609),
+        Offset(1196, 604),
+        Offset(1203, 644),
+        Offset(1222, 636),
+        Offset(1219, 728),
+        Offset(1209, 802),
+        Offset(1210, 830),
+        Offset(1195, 830),
+        Offset(1187, 792),
+        Offset(1167, 798),
+        Offset(1162, 845),
+        Offset(1143, 845),
+        Offset(1141, 804),
+        Offset(1119, 793),
+        Offset(1117, 832),
+        Offset(1101, 832),
+        Offset(1096, 770),
+        Offset(1069, 769),
+        Offset(1066, 813),
+        Offset(1052, 813),
+        Offset(1048, 771),
+        Offset(863, 768),
+        Offset(856, 811),
+        Offset(842, 811),
+        Offset(840, 761),
+        Offset(817, 761),
+        Offset(810, 807),
+        Offset(797, 807),
+        Offset(802, 727),
+        Offset(792, 727),
       ],
     ]);
 
     _addForeground(backgroundSprite, 0.905, const [
       [
-        Offset(1476, 674), Offset(1494, 670),
-        Offset(1496, 622), Offset(1556, 613),
-        Offset(1560, 652), Offset(1577, 600),
-        Offset(1588, 600), Offset(1608, 658),
-        Offset(1648, 650), Offset(1648, 835),
-        Offset(1621, 835), Offset(1619, 798),
-        Offset(1596, 799), Offset(1593, 835),
-        Offset(1577, 835), Offset(1575, 795),
-        Offset(1549, 792), Offset(1545, 832),
-        Offset(1530, 832), Offset(1527, 757),
-        Offset(1487, 752), Offset(1486, 805),
-        Offset(1471, 805), Offset(1471, 747),
+        Offset(1476, 674),
+        Offset(1494, 670),
+        Offset(1496, 622),
+        Offset(1556, 613),
+        Offset(1560, 652),
+        Offset(1577, 600),
+        Offset(1588, 600),
+        Offset(1608, 658),
+        Offset(1648, 650),
+        Offset(1648, 835),
+        Offset(1621, 835),
+        Offset(1619, 798),
+        Offset(1596, 799),
+        Offset(1593, 835),
+        Offset(1577, 835),
+        Offset(1575, 795),
+        Offset(1549, 792),
+        Offset(1545, 832),
+        Offset(1530, 832),
+        Offset(1527, 757),
+        Offset(1487, 752),
+        Offset(1486, 805),
+        Offset(1471, 805),
+        Offset(1471, 747),
       ],
     ]);
 
     _addForeground(backgroundSprite, 1.0, const [
       [
-        Offset(0, 731), Offset(96, 723),
-        Offset(112, 755), Offset(140, 754),
-        Offset(144, 726), Offset(235, 721),
-        Offset(260, 737), Offset(263, 795),
-        Offset(283, 799), Offset(291, 863),
-        Offset(270, 868), Offset(274, 928),
+        Offset(0, 731),
+        Offset(96, 723),
+        Offset(112, 755),
+        Offset(140, 754),
+        Offset(144, 726),
+        Offset(235, 721),
+        Offset(260, 737),
+        Offset(263, 795),
+        Offset(283, 799),
+        Offset(291, 863),
+        Offset(270, 868),
+        Offset(274, 928),
         Offset(0, 928),
       ],
     ]);
 
-    _addForeground(
-      _hallwaySprite,
-      1.0,
-      const [
-        [
-          Offset(12, 760), Offset(15, 755),
-          Offset(43, 749), Offset(124, 749),
-          Offset(130, 755), Offset(130, 807),
-          Offset(220, 807), Offset(226, 814),
-          Offset(226, 928), Offset(12, 928),
-        ],
-        [
-          Offset(1422, 825), Offset(1429, 820),
-          Offset(1508, 820), Offset(1508, 770),
-          Offset(1515, 765), Offset(1608, 760),
-          Offset(1648, 768), Offset(1648, 928),
-          Offset(1422, 928),
-        ],
+    _addForeground(_hallwaySprite, 1.0, const [
+      [
+        Offset(12, 760),
+        Offset(15, 755),
+        Offset(43, 749),
+        Offset(124, 749),
+        Offset(130, 755),
+        Offset(130, 807),
+        Offset(220, 807),
+        Offset(226, 814),
+        Offset(226, 928),
+        Offset(12, 928),
       ],
-      room: GameRoom.hallway,
-    );
-
-    _addForeground(
-      _securityOfficeSprite,
-      0.780,
-      const [
-        [
-          Offset(824, 506), Offset(844, 500),
-          Offset(906, 500), Offset(926, 506),
-          Offset(938, 520), Offset(934, 558),
-          Offset(928, 602), Offset(916, 612),
-          Offset(914, 630), Offset(904, 640),
-          Offset(884, 642), Offset(850, 646),
-          Offset(850, 672), Offset(900, 686),
-          Offset(910, 698), Offset(910, 710),
-          Offset(898, 716), Offset(886, 712),
-          Offset(886, 704), Offset(850, 694),
-          Offset(850, 716), Offset(842, 724),
-          Offset(830, 720), Offset(828, 694),
-          Offset(790, 700), Offset(782, 712),
-          Offset(768, 712), Offset(764, 702),
-          Offset(772, 690), Offset(824, 674),
-          Offset(824, 646), Offset(794, 640),
-          Offset(764, 632), Offset(756, 626),
-          Offset(756, 610), Offset(764, 600),
-          Offset(810, 596), Offset(816, 552),
-        ],
+      [
+        Offset(1422, 825),
+        Offset(1429, 820),
+        Offset(1508, 820),
+        Offset(1508, 770),
+        Offset(1515, 765),
+        Offset(1608, 760),
+        Offset(1648, 768),
+        Offset(1648, 928),
+        Offset(1422, 928),
       ],
-      room: GameRoom.securityOffice,
-    );
+    ], room: GameRoom.hallway);
 
-    _addForeground(
-      _securityOfficeSprite,
-      1.0,
-      const [
-        [
-          Offset(0, 754), Offset(108, 754),
-          Offset(112, 760), Offset(112, 834),
-          Offset(222, 834), Offset(228, 840),
-          Offset(228, 928), Offset(0, 928),
-        ],
-        [
-          Offset(1442, 862), Offset(1450, 858),
-          Offset(1524, 858), Offset(1524, 796),
-          Offset(1530, 790), Offset(1648, 786),
-          Offset(1648, 928), Offset(1442, 928),
-        ],
+    _addForeground(_securityOfficeSprite, 0.780, const [
+      [
+        Offset(824, 506),
+        Offset(844, 500),
+        Offset(906, 500),
+        Offset(926, 506),
+        Offset(938, 520),
+        Offset(934, 558),
+        Offset(928, 602),
+        Offset(916, 612),
+        Offset(914, 630),
+        Offset(904, 640),
+        Offset(884, 642),
+        Offset(850, 646),
+        Offset(850, 672),
+        Offset(900, 686),
+        Offset(910, 698),
+        Offset(910, 710),
+        Offset(898, 716),
+        Offset(886, 712),
+        Offset(886, 704),
+        Offset(850, 694),
+        Offset(850, 716),
+        Offset(842, 724),
+        Offset(830, 720),
+        Offset(828, 694),
+        Offset(790, 700),
+        Offset(782, 712),
+        Offset(772, 690),
+        Offset(824, 674),
+        Offset(824, 646),
+        Offset(794, 640),
+        Offset(764, 632),
+        Offset(756, 626),
+        Offset(756, 610),
+        Offset(764, 600),
+        Offset(810, 596),
+        Offset(816, 552),
       ],
-      room: GameRoom.securityOffice,
-    );
+    ], room: GameRoom.securityOffice);
 
-    final characterPath = characterAsset.replaceFirst(
-      'assets/images/',
-      '',
-    );
+    _addForeground(_securityOfficeSprite, 1.0, const [
+      [
+        Offset(0, 754),
+        Offset(108, 754),
+        Offset(112, 760),
+        Offset(112, 834),
+        Offset(222, 834),
+        Offset(228, 840),
+        Offset(228, 928),
+        Offset(0, 928),
+      ],
+      [
+        Offset(1442, 862),
+        Offset(1450, 858),
+        Offset(1524, 858),
+        Offset(1524, 796),
+        Offset(1530, 790),
+        Offset(1648, 786),
+        Offset(1648, 928),
+        Offset(1442, 928),
+      ],
+    ], room: GameRoom.securityOffice);
+
+    final characterPath = characterAsset.replaceFirst('assets/images/', '');
 
     final characterSprite = await loadSprite(characterPath);
 
@@ -456,10 +568,7 @@ class TheLastShiftGame extends FlameGame {
       characterPath.replaceFirst('.png', '_walk.png'),
     );
 
-    player = _GuardSprite(
-      sprite: characterSprite,
-      walkSheet: walkSheet,
-    );
+    player = _GuardSprite(sprite: characterSprite, walkSheet: walkSheet);
 
     _syncPlayer();
 
@@ -481,9 +590,7 @@ class TheLastShiftGame extends FlameGame {
     ];
 
     for (final type in types) {
-      final idleSprite = await loadSprite(
-        'animatronics/${type.name}.png',
-      );
+      final idleSprite = await loadSprite('animatronics/${type.name}.png');
 
       final walkingSheet = await images.load(
         'animatronics/${type.name}_walking.png',
@@ -493,6 +600,7 @@ class TheLastShiftGame extends FlameGame {
         type: type,
         idleSprite: idleSprite,
         walkSheet: walkingSheet,
+        speedMultiplier: difficulty.speedMultiplier,
       );
 
       animatronic.paint.colorFilter = const ColorFilter.mode(
@@ -506,11 +614,13 @@ class TheLastShiftGame extends FlameGame {
         AnimatronicAi<GameRoom>(
           actor: animatronic,
           room: GameRoom.partyRoom,
-          feet: Vector2(
-            _stagePositions[_animatronics.length - 1],
-            0.58,
-          ),
-          activationDelay: _activationDelays[type]!,
+          feet: Vector2(_stagePositions[_animatronics.length - 1], 0.58),
+          activationDelay:
+              testConfig?.activationDelayFor(
+                type,
+                difficulty.activationDelayFor(type),
+              ) ??
+              difficulty.activationDelayFor(type),
           doors: _aiDoors,
           patrolPoints: _aiPatrols,
           canStand: (room, feet) => _canStand(feet, room),
@@ -530,9 +640,7 @@ class TheLastShiftGame extends FlameGame {
       final animatronic = ai.actor;
       final feet = ai.feet;
 
-      final depth = ((feet.y - 0.70) / 0.28)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      final depth = ((feet.y - 0.70) / 0.28).clamp(0.0, 1.0).toDouble();
 
       final guardHeight = ai.room == GameRoom.securityOffice
           ? 0.42 + 0.06 * depth
@@ -540,25 +648,17 @@ class TheLastShiftGame extends FlameGame {
 
       final floorHeight = guardHeight * 1.30;
 
-      final stageProgress = ((feet.y - 0.58) / 0.17)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      final stageProgress = ((feet.y - 0.58) / 0.17).clamp(0.0, 1.0).toDouble();
 
-      final height = size.y * (
-          ai.isOnStage
+      final height =
+          size.y *
+          (ai.isOnStage
               ? 0.25 + (floorHeight - 0.25) * stageProgress
-              : floorHeight
-      );
+              : floorHeight);
 
-      animatronic.size.setValues(
-        height * 0.85,
-        height,
-      );
+      animatronic.size.setValues(height * 0.85, height);
 
-      animatronic.position.setValues(
-        feet.x * size.x,
-        feet.y * size.y,
-      );
+      animatronic.position.setValues(feet.x * size.x, feet.y * size.y);
 
       final depthPriority = (feet.y * 10000).round();
 
@@ -574,6 +674,9 @@ class TheLastShiftGame extends FlameGame {
     if (_playerCaught || player == null) return;
 
     for (final ai in _enemyAi) {
+      final previousRoom = ai.room;
+      final wasOnStage = ai.isOnStage;
+
       final caught = ai.update(
         dt,
         playerRoom: _currentRoom,
@@ -581,7 +684,32 @@ class TheLastShiftGame extends FlameGame {
         viewport: size,
       );
 
-      if (caught && onPlayerCaught != null) {
+      if (!caught && ai.actor.type == AnimatronicType.freddy) {
+        final leftStage = wasOnStage && !ai.isOnStage;
+
+        final changedRoom = previousRoom != ai.room;
+
+        if (leftStage || changedRoom) {
+          onFreddyLaugh?.call(ai.room);
+        }
+      }
+
+      if (testConfig?.debugLogs == true) {
+        if (wasOnStage && !ai.isOnStage) {
+          debugPrint('[TESTE] ${ai.actor.type.name} abandonou o palco.');
+        }
+
+        if (previousRoom != ai.room) {
+          debugPrint(
+            '[TESTE] ${ai.actor.type.name}: '
+            '${previousRoom.name} -> ${ai.room.name}',
+          );
+        }
+      }
+
+      if (caught &&
+          testConfig?.invulnerable != true &&
+          onPlayerCaught != null) {
         _playerCaught = true;
 
         stopMoving();
@@ -600,11 +728,11 @@ class TheLastShiftGame extends FlameGame {
   }
 
   void _addForeground(
-      Sprite sprite,
-      double depth,
-      List<List<Offset>> shapes, {
-        GameRoom room = GameRoom.partyRoom,
-      }) {
+    Sprite sprite,
+    double depth,
+    List<List<Offset>> shapes, {
+    GameRoom room = GameRoom.partyRoom,
+  }) {
     final layer = _RoomForeground(
       sprite,
       size.clone(),
@@ -696,9 +824,7 @@ class TheLastShiftGame extends FlameGame {
   bool changeRoom() {
     final destination = _exitDestination;
 
-    if (destination == null ||
-        background == null ||
-        player == null) {
+    if (destination == null || background == null || player == null) {
       return false;
     }
 
@@ -762,8 +888,7 @@ class TheLastShiftGame extends FlameGame {
         }
 
         if (x < 0.230) {
-          return 0.735 +
-              ((0.230 - x) / 0.090) * 0.030;
+          return 0.735 + ((0.230 - x) / 0.090) * 0.030;
         }
 
         if (x > 0.820) {
@@ -796,14 +921,11 @@ class TheLastShiftGame extends FlameGame {
     final hitbox = _footbox(feet);
     final activeRoom = room ?? _currentRoom;
 
-    final bool inOffice =
-        activeRoom == GameRoom.securityOffice;
+    final bool inOffice = activeRoom == GameRoom.securityOffice;
 
-    final double leftWall =
-    inOffice ? 0.065 : 0.025;
+    final double leftWall = inOffice ? 0.065 : 0.025;
 
-    final double rightWall =
-    inOffice ? 0.935 : 0.955;
+    final double rightWall = inOffice ? 0.935 : 0.955;
 
     if (hitbox.left < leftWall ||
         hitbox.right > rightWall ||
@@ -812,9 +934,8 @@ class TheLastShiftGame extends FlameGame {
       return false;
     }
 
-    return !_obstaclesFor(activeRoom).any(
-          (obstacle) => obstacle.overlaps(hitbox),
-    );
+    return !_obstaclesFor(activeRoom)
+        .any((obstacle) => obstacle.overlaps(hitbox));
   }
 
   void _syncPlayer() {
@@ -824,25 +945,17 @@ class TheLastShiftGame extends FlameGame {
       return;
     }
 
-    final depth = ((_feet.y - 0.70) / 0.28)
-        .clamp(0.0, 1.0)
-        .toDouble();
+    final depth = ((_feet.y - 0.70) / 0.28).clamp(0.0, 1.0).toDouble();
 
-    final height = size.y * (
-        _currentRoom == GameRoom.securityOffice
+    final height =
+        size.y *
+        (_currentRoom == GameRoom.securityOffice
             ? 0.42 + 0.06 * depth
-            : 0.30 + 0.07 * depth
-    );
+            : 0.30 + 0.07 * depth);
 
-    character.size.setValues(
-      height * 96 / 128,
-      height,
-    );
+    character.size.setValues(height * 96 / 128, height);
 
-    character.position.setValues(
-      _feet.x * size.x,
-      _feet.y * size.y,
-    );
+    character.position.setValues(_feet.x * size.x, _feet.y * size.y);
 
     character.priority = (_feet.y * 10000).round();
   }
@@ -863,9 +976,7 @@ class TheLastShiftGame extends FlameGame {
       return;
     }
 
-    final length = math.sqrt(
-      movementX * movementX + movementY * movementY,
-    );
+    final length = math.sqrt(movementX * movementX + movementY * movementY);
 
     if (length < 0.001) {
       character.setMotion(0, 0);
@@ -879,41 +990,29 @@ class TheLastShiftGame extends FlameGame {
     final stepTime = math.min(dt, 0.05);
     final steps = math.max(1, (stepTime * 120).ceil());
 
-    final distance =
-        playerSpeed * size.y / 420 * stepTime / steps;
+    final distance = playerSpeed * size.y / 420 * stepTime / steps;
 
     final previousFeet = _feet.clone();
 
     for (var i = 0; i < steps; i++) {
-      final nextX = Vector2(
-        _feet.x + dx * distance / size.x,
-        _feet.y,
-      );
+      final nextX = Vector2(_feet.x + dx * distance / size.x, _feet.y);
 
       if (_canStand(nextX)) {
         _feet.x = nextX.x;
       }
 
-      final nextY = Vector2(
-        _feet.x,
-        _feet.y + dy * distance * 0.68 / size.y,
-      );
+      final nextY = Vector2(_feet.x, _feet.y + dy * distance * 0.68 / size.y);
 
       if (_canStand(nextY)) {
         _feet.y = nextY.y;
       }
     }
 
-    final actualMovementX =
-        (_feet.x - previousFeet.x) * size.x;
+    final actualMovementX = (_feet.x - previousFeet.x) * size.x;
 
-    final actualMovementY =
-        (_feet.y - previousFeet.y) * size.y / 0.68;
+    final actualMovementY = (_feet.y - previousFeet.y) * size.y / 0.68;
 
-    character.setMotion(
-      actualMovementX,
-      actualMovementY,
-    );
+    character.setMotion(actualMovementX, actualMovementY);
 
     _syncPlayer();
     _updateExitProximity();
@@ -937,16 +1036,16 @@ class TheLastShiftGame extends FlameGame {
 
 class _RoomForeground extends SpriteComponent {
   _RoomForeground(
-      Sprite sprite,
-      Vector2 roomSize,
-      double depth,
-      this.shapes, {
-        this.room = GameRoom.partyRoom,
-      }) : super(
-    sprite: sprite,
-    size: roomSize,
-    priority: (depth * 10000).round(),
-  ) {
+    Sprite sprite,
+    Vector2 roomSize,
+    double depth,
+    this.shapes, {
+    this.room = GameRoom.partyRoom,
+  }) : super(
+         sprite: sprite,
+         size: roomSize,
+         priority: (depth * 10000).round(),
+       ) {
     paint.filterQuality = FilterQuality.none;
   }
 
@@ -963,22 +1062,16 @@ class _RoomForeground extends SpriteComponent {
 
     for (final shape in shapes) {
       path.addPolygon(
-        shape.map(
-              (p) => Offset(
-            p.dx * size.x / 1648,
-            p.dy * size.y / 928,
-          ),
-        ).toList(),
+        shape
+            .map((p) => Offset(p.dx * size.x / 1648, p.dy * size.y / 928))
+            .toList(),
         true,
       );
     }
 
     canvas.save();
 
-    canvas.clipPath(
-      path,
-      doAntiAlias: false,
-    );
+    canvas.clipPath(path, doAntiAlias: false);
 
     super.render(canvas);
 
@@ -987,10 +1080,7 @@ class _RoomForeground extends SpriteComponent {
 }
 
 class _GuardSprite extends AnimatedGuard {
-  _GuardSprite({
-    required super.sprite,
-    super.walkSheet,
-  }) {
+  _GuardSprite({required super.sprite, super.walkSheet}) {
     paint.filterQuality = FilterQuality.none;
 
     paint.colorFilter = const ColorFilter.mode(
@@ -999,19 +1089,15 @@ class _GuardSprite extends AnimatedGuard {
     );
   }
 
-  final Paint _shadow = Paint()
-    ..color = const Color(0x99000000);
+  final Paint _shadow = Paint()..color = const Color(0x99000000);
 
   @override
   void render(Canvas canvas) {
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(
-          size.x / 2,
-          size.y - 1,
-        ),
+        center: Offset(size.x / 2, size.y - 1),
         width: size.x * 0.62,
-        height: size.y * 0.065,
+        height: size.x * 0.065,
       ),
       _shadow,
     );
@@ -1021,15 +1107,13 @@ class _GuardSprite extends AnimatedGuard {
 }
 
 class _CollisionDebug extends Component {
-  _CollisionDebug(this.game)
-      : super(priority: 20000);
+  _CollisionDebug(this.game) : super(priority: 20000);
 
   final TheLastShiftGame game;
 
   @override
   void render(Canvas canvas) {
-    final obstaclePaint = Paint()
-      ..color = const Color(0x66FF3030);
+    final obstaclePaint = Paint()..color = const Color(0x66FF3030);
 
     for (final obstacle in game.obstacles) {
       canvas.drawRect(obstacle, obstaclePaint);
@@ -1044,19 +1128,12 @@ class _CollisionDebug extends Component {
       feet.bottom * game.size.y,
     );
 
-    canvas.drawRect(
-      rect,
-      Paint()..color = const Color(0xFF40FF80),
-    );
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF40FF80));
   }
 }
 
 extension SecurityCameraRendering on TheLastShiftGame {
-  void renderSecurityCamera(
-      Canvas canvas,
-      Size viewport,
-      GameRoom room,
-      ) {
+  void renderSecurityCamera(Canvas canvas, Size viewport, GameRoom room) {
     final game = this;
     final sceneSize = game.size;
 
@@ -1086,22 +1163,11 @@ extension SecurityCameraRendering on TheLastShiftGame {
 
     canvas.save();
 
-    canvas.clipRect(
-      Rect.fromLTWH(
-        0,
-        0,
-        viewport.width,
-        viewport.height,
-      ),
-    );
+    canvas.clipRect(Rect.fromLTWH(0, 0, viewport.width, viewport.height));
 
-    canvas.scale(
-      viewport.width / sceneSize.x,
-      viewport.height / sceneSize.y,
-    );
+    canvas.scale(viewport.width / sceneSize.x, viewport.height / sceneSize.y);
 
-    final roomPaint = Paint()
-      ..filterQuality = FilterQuality.none;
+    final roomPaint = Paint()..filterQuality = FilterQuality.none;
 
     roomSprite.render(
       canvas,
@@ -1111,26 +1177,19 @@ extension SecurityCameraRendering on TheLastShiftGame {
     );
 
     final components = <PositionComponent>[
-      ...game._enemyAi
-          .where((ai) => ai.room == room)
-          .map((ai) => ai.actor),
-      ...game._foreground
-          .where((layer) => layer.room == room),
+      ...game._enemyAi.where((ai) => ai.room == room).map((ai) => ai.actor),
+      ...game._foreground.where((layer) => layer.room == room),
     ];
 
-    components.sort(
-          (a, b) => a.priority.compareTo(b.priority),
-    );
+    components.sort((a, b) => a.priority.compareTo(b.priority));
 
     for (final component in components) {
       if (component is Animatronic) {
         canvas.save();
 
         canvas.translate(
-          component.position.x -
-              component.size.x / 2,
-          component.position.y -
-              component.size.y,
+          component.position.x - component.size.x / 2,
+          component.position.y - component.size.y,
         );
 
         component.renderForCamera(canvas);
@@ -1141,22 +1200,21 @@ extension SecurityCameraRendering on TheLastShiftGame {
 
         for (final shape in component.shapes) {
           path.addPolygon(
-            shape.map(
+            shape
+                .map(
                   (point) => Offset(
-                point.dx * sceneSize.x / 1648,
-                point.dy * sceneSize.y / 928,
-              ),
-            ).toList(),
+                    point.dx * sceneSize.x / 1648,
+                    point.dy * sceneSize.y / 928,
+                  ),
+                )
+                .toList(),
             true,
           );
         }
 
         canvas.save();
 
-        canvas.clipPath(
-          path,
-          doAntiAlias: false,
-        );
+        canvas.clipPath(path, doAntiAlias: false);
 
         component.sprite?.render(
           canvas,
@@ -1170,12 +1228,7 @@ extension SecurityCameraRendering on TheLastShiftGame {
     }
 
     canvas.drawRect(
-      Rect.fromLTWH(
-        0,
-        0,
-        sceneSize.x,
-        sceneSize.y,
-      ),
+      Rect.fromLTWH(0, 0, sceneSize.x, sceneSize.y),
       Paint()
         ..color = game.emergencyLightsOn
             ? const Color(0x66000000)

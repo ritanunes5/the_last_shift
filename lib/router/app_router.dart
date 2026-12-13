@@ -1,9 +1,11 @@
 import 'package:go_router/go_router.dart';
 
 import '../models/night.dart';
+import '../game/admin_test_config.dart';
 import '../providers/auth_provider.dart';
 import '../screens/admin_dashboard_screen.dart';
 import '../screens/admin_users_screen.dart';
+import '../screens/admin_test_screen.dart';
 import '../screens/forgot_password_screen.dart';
 import '../screens/reset_password_screen.dart';
 import '../screens/login_screen.dart';
@@ -30,6 +32,7 @@ GoRouter createRouter(AuthProvider auth) {
         if (location != '/reset-password') {
           return '/reset-password';
         }
+
         return null;
       }
 
@@ -37,9 +40,13 @@ GoRouter createRouter(AuthProvider auth) {
         return null;
       }
 
-      if (!loggedIn && !goingToPublic) return '/login';
+      if (!loggedIn && !goingToPublic) {
+        return '/login';
+      }
 
-      if (loggedIn && goingToPublic) return '/menu';
+      if (loggedIn && goingToPublic) {
+        return '/menu';
+      }
 
       final isAdminRoute = location.startsWith('/admin');
 
@@ -47,32 +54,47 @@ GoRouter createRouter(AuthProvider auth) {
         return '/menu';
       }
 
+      final isAdminTestRoute =
+          location == '/admin/test' || location.startsWith('/admin/test/');
+
+      if (isAdminTestRoute && !auth.canAccessAdminTest) {
+        return '/menu';
+      }
+
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+
       GoRoute(path: '/forgot', builder: (_, _) => const ForgotPasswordScreen()),
+
       GoRoute(
         path: '/reset-password',
         builder: (_, _) => const ResetPasswordScreen(),
       ),
+
       GoRoute(path: '/menu', builder: (_, _) => const MainMenuScreen()),
+
       GoRoute(
         path: '/select-night',
         builder: (_, _) => const NightSelectionScreen(),
       ),
+
       GoRoute(
         path: '/select-character',
         redirect: (_, state) {
           if (state.extra is! Night) {
             return '/select-night';
           }
+
           return null;
         },
         builder: (_, state) =>
             CharacterSelectionScreen(night: state.extra as Night),
       ),
+
       GoRoute(
         path: '/game',
         redirect: (_, state) {
@@ -97,12 +119,63 @@ GoRouter createRouter(AuthProvider auth) {
           );
         },
       ),
+
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+
       GoRoute(path: '/ranking', builder: (_, _) => const LeaderboardScreen()),
+
       GoRoute(path: '/admin', builder: (_, _) => const AdminDashboardScreen()),
+
       GoRoute(
         path: '/admin/users',
         builder: (_, _) => const AdminUsersScreen(),
+      ),
+
+      // MODO DE TESTE EXCLUSIVO PARA ADMINISTRADORES
+      GoRoute(
+        path: '/admin/test/game',
+        redirect: (_, state) async {
+          final allowed = await auth.verifyAdminTestAccess();
+
+          if (!allowed) {
+            return auth.isLoggedIn ? '/menu' : '/login';
+          }
+
+          final config = state.extra;
+
+          if (config is! AdminTestConfig) {
+            return '/admin/test';
+          }
+
+          if (config.nightNumber < 1 || config.nightNumber > 3) {
+            return '/admin/test';
+          }
+
+          return null;
+        },
+        builder: (_, state) {
+          final config = state.extra as AdminTestConfig;
+
+          return GameScreen(
+            characterAsset: config.characterAsset,
+            nightNumber: config.nightNumber,
+            testConfig: config,
+          );
+        },
+      ),
+
+      GoRoute(
+        path: '/admin/test',
+        redirect: (_, _) async {
+          final allowed = await auth.verifyAdminTestAccess();
+
+          if (!allowed) {
+            return auth.isLoggedIn ? '/menu' : '/login';
+          }
+
+          return null;
+        },
+        builder: (_, _) => const AdminTestScreen(),
       ),
     ],
   );

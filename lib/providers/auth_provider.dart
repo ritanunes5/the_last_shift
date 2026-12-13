@@ -18,18 +18,48 @@ class AuthProvider extends ChangeNotifier {
   bool isRecoveringPassword = false;
 
   AuthProvider() {
-    _authSubscription =
-        Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-          if (data.event == AuthChangeEvent.passwordRecovery) {
-            isRecoveringPassword = true;
-            loadProfile();
-            notifyListeners();
-          }
-        });
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
+      data,
+    ) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        isRecoveringPassword = true;
+        loadProfile();
+        notifyListeners();
+      }
+    });
   }
 
   bool get isLoggedIn => _service.currentSession != null;
   bool get isAdmin => profile?.isAdmin ?? false;
+
+  // Permissao local para aceder ao modo de teste.
+  bool get canAccessAdminTest =>
+      isLoggedIn &&
+      isAdmin &&
+      profile?.isBlocked == false &&
+      !isRecoveringPassword;
+
+  // Confirmacao da permissao diretamente no Supabase.
+  Future<bool> verifyAdminTestAccess() async {
+    if (!canAccessAdminTest) return false;
+
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser?.id;
+
+    if (userId == null) return false;
+
+    try {
+      final result = await client.rpc('is_admin');
+
+      return result == true &&
+          canAccessAdminTest &&
+          client.auth.currentUser?.id == userId;
+    } catch (error) {
+      debugPrint('Erro ao verificar permissao de teste: $error');
+
+      return false;
+    }
+  }
 
   Future<void> completePasswordRecovery() async {
     await loadProfile();
@@ -43,12 +73,14 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       profile = null;
     }
+
     notifyListeners();
   }
 
   Future<bool> signIn(String email, String password) async {
     return _run(() async {
       await _service.signIn(email: email, password: password);
+
       await loadProfile();
 
       if (profile?.isBlocked ?? false) {
@@ -59,17 +91,14 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> signUp(
-      String email,
-      String password,
-      String username,
-      ) async {
+  Future<bool> signUp(String email, String password, String username) async {
     return _run(() async {
       await _service.signUp(
         email: email,
         password: password,
         username: username,
       );
+
       await loadProfile();
     });
   }

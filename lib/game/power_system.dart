@@ -1,3 +1,4 @@
+
 import 'package:flutter/foundation.dart';
 
 class PowerSystem extends ChangeNotifier {
@@ -5,6 +6,12 @@ class PowerSystem extends ChangeNotifier {
 
   static const double baseConsumptionPerMinute = 10.0;
   static const double cameraConsumptionPerMinute = 12.0;
+
+  final double consumptionMultiplier;
+
+  PowerSystem({
+    this.consumptionMultiplier = 1.0,
+  }) : assert(consumptionMultiplier > 0);
 
   double _energy = maxEnergy;
 
@@ -27,8 +34,11 @@ class PowerSystem extends ChangeNotifier {
   double get consumptionPerMinute {
     if (!hasPower) return 0;
 
-    return baseConsumptionPerMinute +
-        (_camerasOpen ? cameraConsumptionPerMinute : 0);
+    final consumption =
+        baseConsumptionPerMinute +
+            (_camerasOpen ? cameraConsumptionPerMinute : 0);
+
+    return consumption * consumptionMultiplier;
   }
 
   int get usageLevel {
@@ -43,7 +53,6 @@ class PowerSystem extends ChangeNotifier {
     if (_camerasOpen == newState) return;
 
     _camerasOpen = newState;
-
     notifyListeners();
   }
 
@@ -78,7 +87,6 @@ class PowerSystem extends ChangeNotifier {
     if (newEnergy == _energy) return;
 
     _energy = newEnergy;
-
     notifyListeners();
   }
 

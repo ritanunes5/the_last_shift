@@ -21,6 +21,7 @@ class Animatronic extends SpriteComponent {
     required this.type,
     required Sprite idleSprite,
     required ui.Image walkSheet,
+    this.speedMultiplier = 1.0,
   }) : _idleSprite = idleSprite,
         super(
         sprite: idleSprite,
@@ -33,6 +34,7 @@ class Animatronic extends SpriteComponent {
 
   final AnimatronicType type;
   final Sprite _idleSprite;
+  final double speedMultiplier;
 
   final Map<AnimatronicDirection, List<Sprite>> _frames = {};
 
@@ -52,26 +54,32 @@ class Animatronic extends SpriteComponent {
   double get movementSpeed {
     switch (type) {
       case AnimatronicType.freddy:
-        return 35;
+        return 35 * speedMultiplier;
+
       case AnimatronicType.bonnie:
-        return 50;
+        return 50 * speedMultiplier;
+
       case AnimatronicType.chica:
-        return 40;
+        return 40 * speedMultiplier;
+
       case AnimatronicType.foxy:
-        return 85;
+        return 85 * speedMultiplier;
     }
   }
 
   double get frameDuration {
     switch (type) {
       case AnimatronicType.freddy:
-        return 0.20;
+        return 0.20 / speedMultiplier;
+
       case AnimatronicType.bonnie:
-        return 0.18;
+        return 0.18 / speedMultiplier;
+
       case AnimatronicType.chica:
-        return 0.18;
+        return 0.18 / speedMultiplier;
+
       case AnimatronicType.foxy:
-        return 0.11;
+        return 0.11 / speedMultiplier;
     }
   }
 

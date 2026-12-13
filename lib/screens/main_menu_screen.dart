@@ -407,6 +407,13 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                 compact: compact,
                                 onTap: () => _openPage('/admin'),
                               ),
+                            if (auth.canAccessAdminTest)
+                              _MenuButton(
+                                label: 'MODO DE TESTE',
+                                icon: Icons.science_outlined,
+                                compact: compact,
+                                onTap: () => _openPage('/admin/test'),
+                              ),
 
                             _MenuButton(
                               label: 'TERMINAR SESSÃO',
