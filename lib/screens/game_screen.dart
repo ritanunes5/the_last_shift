@@ -221,7 +221,7 @@ class _GameScreenState extends State<GameScreen>
     _nightTimer = NightTimer(
       unlimitedTime: widget.testConfig?.unlimitedTime ?? false,
     );
-    _difficulty = NightDifficulty.forNight(widget.nightNumber);
+
     _difficulty = widget.balanceSettings.applyTo(
       NightDifficulty.forNight(widget.nightNumber),
     );

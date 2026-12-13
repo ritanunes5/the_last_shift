@@ -36,6 +36,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
+
           if (snap.hasError) {
             return Center(
               child: Column(
@@ -51,7 +52,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             );
           }
+
           final s = snap.data!;
+
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -59,18 +62,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _StatCard('Jogadores registados', '${s['total_players']}'),
+
                 _StatCard(
                   'Registos nos últimos 7 dias',
                   '${s['new_last_7_days']}',
                 ),
+
                 _StatCard('Noites concluídas', '${s['nights_completed']}'),
+
                 _StatCard('Pontuações registadas', '${s['total_scores']}'),
+
                 const SizedBox(height: 16),
+
                 FilledButton.icon(
                   onPressed: () => context.push('/admin/users'),
                   icon: const Icon(Icons.people),
                   label: const Text('Gerir utilizadores'),
                 ),
+
                 const SizedBox(height: 10),
 
                 FilledButton.icon(
@@ -86,6 +95,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   icon: const Icon(Icons.settings_outlined),
                   label: const Text('Configurar jogo'),
                 ),
+
+                const SizedBox(height: 10),
+
+                FilledButton.icon(
+                  onPressed: () => context.push('/admin/notifications'),
+                  icon: const Icon(Icons.campaign_outlined),
+                  label: const Text('Enviar notificações'),
+                ),
               ],
             ),
           );
@@ -98,6 +115,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 class _StatCard extends StatelessWidget {
   final String label;
   final String value;
+
   const _StatCard(this.label, this.value);
 
   @override

@@ -18,6 +18,8 @@ import '../screens/character_selection_screen.dart';
 import '../screens/configured_game_screen.dart';
 import '../screens/admin_scores_screen.dart';
 import '../screens/admin_game_settings_screen.dart';
+import '../screens/notifications_screen.dart';
+import '../screens/admin_notifications_screen.dart';
 
 GoRouter createRouter(AuthProvider auth) {
   const publicRoutes = ['/login', '/register', '/forgot', '/reset-password'];
@@ -122,6 +124,12 @@ GoRouter createRouter(AuthProvider auth) {
         },
       ),
 
+      // NOTIFICACOES DO JOGADOR
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsScreen(),
+      ),
+
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
 
       GoRoute(path: '/ranking', builder: (_, _) => const LeaderboardScreen()),
@@ -131,6 +139,21 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(
         path: '/admin/users',
         builder: (_, _) => const AdminUsersScreen(),
+      ),
+
+      // ENVIO ADMINISTRATIVO DE NOTIFICACOES
+      GoRoute(
+        path: '/admin/notifications',
+        redirect: (_, _) async {
+          final allowed = await auth.verifyAdminTestAccess();
+
+          if (!allowed) {
+            return auth.isLoggedIn ? '/menu' : '/login';
+          }
+
+          return null;
+        },
+        builder: (_, _) => const AdminNotificationsScreen(),
       ),
 
       GoRoute(

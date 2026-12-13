@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../services/menu_audio_service.dart';
+import '../services/notification_service.dart';
 import '../widgets/menu_atmosphere.dart';
 
 class MainMenuScreen extends StatefulWidget {
@@ -22,6 +23,10 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
   late final MenuAudioService _audio;
 
+  final _notificationService = NotificationService();
+
+  late final Stream<int> _unreadNotifications;
+
   ModalRoute<dynamic>? _menuRoute;
 
   bool _openingPage = false;
@@ -34,6 +39,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     WidgetsBinding.instance.addObserver(this);
 
     _audio = MenuAudioService();
+
+    _unreadNotifications = _notificationService.watchUnreadCount();
 
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
 
@@ -162,6 +169,47 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     setState(() {
       unawaited(_audio.toggleMute());
     });
+  }
+
+  // BOTAO DE NOTIFICACOES
+
+  Widget _buildNotificationButton() {
+    return Positioned(
+      top: 16,
+      right: 78,
+      child: SafeArea(
+        child: StreamBuilder<int>(
+          stream: _unreadNotifications,
+          builder: (context, snapshot) {
+            final count = snapshot.data ?? 0;
+
+            return Material(
+              color: Colors.black.withValues(alpha: 0.55),
+              shape: const CircleBorder(),
+              child: IconButton(
+                onPressed: () => _openPage('/notifications'),
+                tooltip: snapshot.hasError
+                    ? 'Notificações — erro de ligação'
+                    : 'Notificações ($count por ler)',
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  backgroundColor: Colors.red.shade800,
+                  textColor: Colors.white,
+                  label: Text(count > 99 ? '99+' : '$count'),
+                  child: Icon(
+                    count > 0
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_none_rounded,
+                    color: _gold,
+                    size: 25,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Widget _buildSoundButton() {
@@ -407,6 +455,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                 compact: compact,
                                 onTap: () => _openPage('/admin'),
                               ),
+
                             if (auth.canAccessAdminTest)
                               _MenuButton(
                                 label: 'MODO DE TESTE',
@@ -443,6 +492,8 @@ class _MainMenuScreenState extends State<MainMenuScreen>
               },
             ),
           ),
+
+          _buildNotificationButton(),
 
           _buildSoundButton(),
         ],
