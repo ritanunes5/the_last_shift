@@ -4,6 +4,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:share_plus/share_plus.dart';
+
 import '../game/the_last_shift_game.dart';
 import '../game/animatronic.dart';
 import '../game/night_timer.dart';
@@ -387,6 +389,41 @@ class _GameScreenState extends State<GameScreen>
           'Podes tentar guardar novamente antes de sair.',
       confirmText: 'Sair sem confirmação',
     );
+  }
+
+  Future<void> _shareScore() async {
+    if (widget.testConfig != null || !_hasEnded || !_resultSaved) {
+      return;
+    }
+
+    final result = _hasWon
+        ? 'Sobrevivi à Noite ${widget.nightNumber}!'
+        : 'Tentei sobreviver à Noite ${widget.nightNumber}!';
+
+    final message =
+        'THE LAST SHIFT\n\n'
+        '$result\n\n'
+        'Pontuação: $_taskScore pontos\n'
+        'Tarefas concluídas: '
+        '${_completedTasks.length}/${NightTaskScreen.totalTasks}\n\n'
+        'Consegues superar o meu recorde?';
+
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: message,
+          subject: 'O meu resultado no The Last Shift',
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível partilhar a pontuação.'),
+        ),
+      );
+    }
   }
 
   Widget _buildResultSummary() {
@@ -1551,6 +1588,25 @@ class _GameScreenState extends State<GameScreen>
                           _buildResultSummary(),
                         ],
                         const SizedBox(height: 12),
+
+                        if (widget.testConfig == null) ...[
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _resultSaved ? _shareScore : null,
+                              icon: const Icon(Icons.share_outlined),
+                              label: const Text('PARTILHAR PONTUAÇÃO'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFE0B34C),
+                                side: const BorderSide(
+                                  color: Color(0xFFE0B34C),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+
                         if (wide)
                           Row(
                             children: [
